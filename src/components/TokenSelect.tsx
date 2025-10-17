@@ -25,6 +25,7 @@ export interface TokenSelectProps {
   placeholder?: string
   disabled?: boolean
   className?: string
+  isLoading?: boolean
 }
 
 export function TokenSelect({
@@ -35,6 +36,7 @@ export function TokenSelect({
   placeholder = 'Select token',
   disabled,
   className,
+  isLoading = false,
 }: TokenSelectProps) {
   const [uncontrolledValue, setUncontrolledValue] = useState<
     string | undefined
@@ -66,6 +68,8 @@ export function TokenSelect({
     }
   }, [defaultValue, isControlled])
 
+  const showLoadingPlaceholder = isLoading && tokens.length === 0
+
   return (
     <Select
       value={selectValue}
@@ -82,14 +86,18 @@ export function TokenSelect({
           <TokenTriggerDisplay
             token={selectedToken}
             placeholder={placeholder}
+            isLoading={showLoadingPlaceholder}
           />
         </SelectValue>
 
-        <img
-          src={chevronIcon}
-          alt=""
-          className="h-6 w-6 flex-shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180"
-        />
+        <div className="flex items-center gap-2">
+          {isLoading ? <SelectSpinner /> : null}
+          <img
+            src={chevronIcon}
+            alt=""
+            className="h-6 w-6 flex-shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180"
+          />
+        </div>
       </SelectTrigger>
       <SelectContent className="border-[#707070] bg-[#1c1c1c] text-white">
         {tokens.map((token) => (
@@ -114,16 +122,17 @@ export function TokenSelect({
 interface TokenTriggerDisplayProps {
   token: TokenOption | undefined
   placeholder: string
+  isLoading: boolean
 }
 
 const TokenTriggerDisplay = forwardRef<
   HTMLSpanElement,
   TokenTriggerDisplayProps
->(({ token, placeholder }, ref) => {
+>(({ token, placeholder, isLoading }, ref) => {
   if (!token) {
     return (
       <span ref={ref} className="text-sm font-medium text-[#707070]">
-        {placeholder}
+        {isLoading ? 'Loading tokens…' : placeholder}
       </span>
     )
   }
@@ -161,6 +170,14 @@ function TokenAvatar({ icon, label }: TokenAvatarProps) {
   return (
     <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
       {initials}
+    </span>
+  )
+}
+
+function SelectSpinner() {
+  return (
+    <span className="flex h-8 w-8 items-center justify-center" aria-hidden="true">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-transparent" />
     </span>
   )
 }

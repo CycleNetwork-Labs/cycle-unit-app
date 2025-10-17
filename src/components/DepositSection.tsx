@@ -117,10 +117,6 @@ export function DepositSection({
     }
   }, [selectedChainId, activeChains]);
 
-  const hasTokenOptions = tokenOptions.length > 0;
-  const shouldShowInitialLoader =
-    !providedTokens && isLoadingTokens && !hasTokenOptions && !tokensError;
-
   const activeChain = useMemo<SupportedChain | undefined>(() => {
     if (selectedChainId) {
       return activeChains.find((chain) => chain.id === selectedChainId);
@@ -200,17 +196,14 @@ export function DepositSection({
     }
   }, [balanceAmount]);
 
-  if (shouldShowInitialLoader) {
-    return <SectionLoading label="Loading assets…" />;
-  }
-
   return (
     <form className="flex flex-col" onSubmit={handleSubmit}>
       <TokenSelect
         tokens={tokenOptions}
         value={selectedTokenValue || undefined}
         onValueChange={setSelectedTokenValue}
-        disabled={isProcessing || isLoadingTokens || tokenOptions.length === 0}
+        disabled={isProcessing || tokenOptions.length === 0}
+        isLoading={isLoadingTokens && !providedTokens}
       />
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mb-4 mt-[16px]">
@@ -227,7 +220,9 @@ export function DepositSection({
               placeholder="0.00"
               value={amount}
               onChange={(event) => setAmount(event.currentTarget.value)}
-              disabled={isProcessing || isLoadingTokens || tokenOptions.length === 0}
+              disabled={
+                isProcessing || isLoadingTokens || tokenOptions.length === 0
+              }
               aria-label={`${displayTokenLabel} amount`}
               className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
             />
@@ -240,7 +235,8 @@ export function DepositSection({
               chains={activeChains}
               value={selectedChainId || undefined}
               onValueChange={setSelectedChainId}
-              disabled={isProcessing || isLoadingTokens}
+              disabled={isProcessing || activeChains.length === 0}
+              isLoading={isLoadingTokens && !providedTokens}
             />
           ) : null}
         </div>
@@ -259,15 +255,17 @@ export function DepositSection({
         </div>
       </div>
 
-      <div className="mb-[24px] mt-auto flex h-[72px] items-center gap-3 rounded-md bg-[linear-gradient(90deg,rgba(51,252,0,0.1)_58.97%,rgba(219,238,4,0.1)_100%)] px-4 py-2 text-sm font-medium text-white backdrop-blur-[10px] md:text-[14px] md:leading-5">
-        <img
-          src={infoIcon}
-          alt=""
-          className="h-4 w-4 flex-shrink-0 md:h-5 md:w-5"
-        />
-        <span className="bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent">
-          Estimated deposit time for Base is 1~3 minutes
-        </span>
+      <div className="mb-[16px] h-[72px] flex flex-col justify-end">
+        <div className="mt-auto flex items-center gap-3 rounded-md bg-[linear-gradient(90deg,rgba(51,252,0,0.1)_58.97%,rgba(219,238,4,0.1)_100%)] px-4 py-2 text-sm font-medium text-white backdrop-blur-[10px] md:text-[14px] md:leading-5">
+          <img
+            src={infoIcon}
+            alt=""
+            className="h-4 w-4 flex-shrink-0 md:h-5 md:w-5"
+          />
+          <span className="bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent">
+            Estimated deposit time for Base is 1~3 minutes
+          </span>
+        </div>
       </div>
 
       <Button
@@ -278,22 +276,5 @@ export function DepositSection({
         {buttonLabel}
       </Button>
     </form>
-  );
-}
-
-interface SectionLoadingProps {
-  label: string;
-}
-
-function SectionLoading({ label }: SectionLoadingProps) {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-6 py-10 text-center text-sm font-semibold text-[#8C8C8C]">
-        <div className="flex items-center justify-center gap-3">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#8C8C8C]/50 border-t-transparent" />
-          <span>{label}</span>
-        </div>
-      </div>
-    </div>
   );
 }

@@ -116,10 +116,6 @@ export function WithdrawSection({
     }
   }, [selectedChainId, activeChains]);
 
-  const hasTokenOptions = tokenOptions.length > 0;
-  const shouldShowInitialLoader =
-    !providedTokens && isLoadingTokens && !hasTokenOptions && !tokensError;
-
   const activeChain = useMemo<SupportedChain | undefined>(() => {
     if (selectedChainId) {
       return activeChains.find((chain) => chain.id === selectedChainId);
@@ -199,17 +195,14 @@ export function WithdrawSection({
     }
   }, [balanceAmount]);
 
-  if (shouldShowInitialLoader) {
-    return <SectionLoading label="Loading assets…" />;
-  }
-
   return (
     <form className="flex flex-col" onSubmit={handleSubmit}>
       <TokenSelect
         tokens={tokenOptions}
         value={selectedTokenValue || undefined}
         onValueChange={setSelectedTokenValue}
-        disabled={isProcessing || isLoadingTokens || tokenOptions.length === 0}
+        disabled={isProcessing || tokenOptions.length === 0}
+        isLoading={isLoadingTokens && !providedTokens}
       />
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
@@ -226,7 +219,9 @@ export function WithdrawSection({
               placeholder="0.00"
               value={amount}
               onChange={(event) => setAmount(event.currentTarget.value)}
-              disabled={isProcessing || isLoadingTokens || tokenOptions.length === 0}
+              disabled={
+                isProcessing || isLoadingTokens || tokenOptions.length === 0
+              }
               aria-label={`${displayTokenLabel} amount`}
               className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
             />
@@ -239,7 +234,8 @@ export function WithdrawSection({
               chains={activeChains}
               value={selectedChainId || undefined}
               onValueChange={setSelectedChainId}
-              disabled={isProcessing || isLoadingTokens}
+              disabled={isProcessing || activeChains.length === 0}
+              isLoading={isLoadingTokens && !providedTokens}
             />
           ) : null}
         </div>
@@ -258,7 +254,7 @@ export function WithdrawSection({
         </div>
       </div>
 
-      <div className="mb-[44px] flex min-h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
+      <div className="mb-[16px] flex h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
         <div className="flex items-center justify-between">
           <span>Withdrawable amount</span>
           <span>{`0.00 ${displayTokenLabel}`}</span>
@@ -277,22 +273,5 @@ export function WithdrawSection({
         {buttonLabel}
       </Button>
     </form>
-  );
-}
-
-interface SectionLoadingProps {
-  label: string;
-}
-
-function SectionLoading({ label }: SectionLoadingProps) {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-6 py-10 text-center text-sm font-semibold text-[#8C8C8C]">
-        <div className="flex items-center justify-center gap-3">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#8C8C8C]/50 border-t-transparent" />
-          <span>{label}</span>
-        </div>
-      </div>
-    </div>
   );
 }

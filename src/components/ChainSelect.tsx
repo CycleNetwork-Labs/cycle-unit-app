@@ -19,6 +19,7 @@ export interface ChainSelectProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  isLoading?: boolean;
 }
 
 export function ChainSelect({
@@ -29,6 +30,7 @@ export function ChainSelect({
   placeholder = "Select chain",
   disabled,
   className,
+  isLoading = false,
 }: ChainSelectProps) {
   const [uncontrolledValue, setUncontrolledValue] = useState<
     string | undefined
@@ -59,6 +61,8 @@ export function ChainSelect({
     }
   }, [defaultValue, isControlled]);
 
+  const showLoadingPlaceholder = isLoading && chains.length === 0
+
   return (
     <Select
       value={selectValue}
@@ -75,14 +79,17 @@ export function ChainSelect({
           <ChainTriggerDisplay
             chain={selectedChain}
             placeholder={placeholder}
+            isLoading={showLoadingPlaceholder}
           />
         </SelectValue>
-
-        <img
-          src={chevronWhiteIcon}
-          alt=""
-          className="h-6 w-6 flex-shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180"
-        />
+        <div className="flex items-center gap-2">
+          {isLoading ? <SelectSpinner /> : null}
+          <img
+            src={chevronWhiteIcon}
+            alt=""
+            className="h-6 w-6 flex-shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180"
+          />
+        </div>
       </SelectTrigger>
       <SelectContent className="border-[#707070] bg-[#1c1c1c] text-white">
         {chains.map((chain) => (
@@ -107,19 +114,20 @@ export function ChainSelect({
 interface ChainTriggerDisplayProps {
   chain: SupportedChain | undefined;
   placeholder: string;
+  isLoading: boolean;
 }
 
 const ChainTriggerDisplay = forwardRef<
   HTMLSpanElement,
   ChainTriggerDisplayProps
->(({ chain, placeholder }, ref) => {
+>(({ chain, placeholder, isLoading }, ref) => {
   if (!chain) {
     return (
       <span
         ref={ref}
         className="truncate text-[14px] font-extrabold leading-[18px] text-[#707070]"
       >
-        {placeholder}
+        {isLoading ? "Loading chains…" : placeholder}
       </span>
     );
   }
@@ -154,5 +162,14 @@ function ChainAvatar({ chain }: { chain: SupportedChain }) {
     <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
       {initials}
     </span>
+  );
+}
+
+function SelectSpinner() {
+  return (
+    <span
+      className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-transparent"
+      aria-hidden="true"
+    />
   );
 }
