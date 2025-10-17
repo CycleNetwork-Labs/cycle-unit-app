@@ -256,11 +256,11 @@ export function WithdrawSection({
 
       <div className="mb-[16px] flex h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
         <div className="flex items-center justify-between">
-          <span>Withdrawable amount</span>
+          <span className="text-[#707070]">Withdrawable amount</span>
           <span>{`0.00 ${displayTokenLabel}`}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span>Transaction fee</span>
+          <span className="text-[#707070]">Transaction fee</span>
           <span>{`0.00 ${displayTokenLabel} (0.00 USD)`}</span>
         </div>
       </div>

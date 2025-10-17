@@ -30,6 +30,7 @@
     "build": "tsdown",
     "dev": "tsdown --watch",
     "playground": "vite --config playground/vite.config.ts",
+    "admin": "vite --config admin/vite.config.ts",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
     "release": "bumpp && pnpm publish",

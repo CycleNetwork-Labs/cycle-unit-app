@@ -6,6 +6,7 @@ const config: Config = {
   content: [
     './src/**/*.{ts,tsx}',
     './playground/**/*.{ts,tsx,html}',
+    './admin/**/*.{ts,tsx,html}',
   ],
   theme: {
     extend: {
