@@ -34,7 +34,7 @@ export function App() {
           onDeposit={(amount) => setLastAction(`Deposited ${amount} ETH`)}
           onWithdraw={(amount) => setLastAction(`Withdrew ${amount} ETH`)}
         />
-
+        {/* 
         <Withdraw
           className="mx-auto w-full"
           rainbowKitAppName="Cycle UI Playground"
@@ -42,7 +42,7 @@ export function App() {
           tokenSymbol="USDC"
           onDeposit={(amount) => setLastAction(`Deposited ${amount} USDC`)}
           onWithdraw={(amount) => setLastAction(`Withdrew ${amount} USDC`)}
-        />
+        /> */}
       </div>
     </div>
   );

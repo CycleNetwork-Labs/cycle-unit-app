@@ -1,8 +1,15 @@
-import * as React from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 
-import { mockTokenList } from "../lib/mockTokens";
+import { useVaultAssets } from "../hooks/useVaultAssets";
 import { isPositiveNumber } from "../lib/utils";
 import type { WithdrawAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
@@ -26,12 +33,22 @@ export function WithdrawSection({
   const { isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
 
-  const availableTokens = React.useMemo(
-    () => (tokens && tokens.length > 0 ? tokens : mockTokenList),
-    [tokens]
+  const providedTokens = tokens && tokens.length > 0 ? tokens : undefined;
+
+  const {
+    tokens: fetchedTokens,
+    isLoading: isLoadingTokens,
+    error: tokensError,
+  } = useVaultAssets("0xtestvault", {
+    enabled: !providedTokens,
+  });
+
+  const availableTokens = useMemo(
+    () => (providedTokens ? providedTokens : fetchedTokens),
+    [providedTokens, fetchedTokens]
   );
 
-  const tokenOptions = React.useMemo(
+  const tokenOptions = useMemo(
     () =>
       availableTokens.map(({ value, label, icon }) => ({
         value,
@@ -41,38 +58,46 @@ export function WithdrawSection({
     [availableTokens]
   );
 
-  const [selectedTokenValue, setSelectedTokenValue] = React.useState<string>(
+  const [selectedTokenValue, setSelectedTokenValue] = useState<string>(
     () => tokenOptions[0]?.value ?? ""
   );
-  const [amount, setAmount] = React.useState("");
+  const [amount, setAmount] = useState("");
 
-  React.useEffect(() => {
-    if (
-      selectedTokenValue &&
-      tokenOptions.some((token) => token.value === selectedTokenValue)
-    ) {
+  useEffect(() => {
+    if (!tokenOptions.length) {
+      if (selectedTokenValue !== "") {
+        setSelectedTokenValue("");
+      }
       return;
     }
-    setSelectedTokenValue(tokenOptions[0]?.value ?? "");
+
+    const existingOption = tokenOptions.some(
+      (token) => token.value === selectedTokenValue
+    );
+    if (existingOption) {
+      return;
+    }
+
+    const fallbackValue = tokenOptions[0]?.value ?? "";
+    if (selectedTokenValue !== fallbackValue) {
+      setSelectedTokenValue(fallbackValue);
+    }
   }, [selectedTokenValue, tokenOptions]);
 
-  const activeToken = React.useMemo(
+  const activeToken = useMemo(
     () =>
       availableTokens.find((token) => token.value === selectedTokenValue) ??
       availableTokens[0],
     [availableTokens, selectedTokenValue]
   );
 
-  const activeChains = React.useMemo(
-    () => activeToken?.chains ?? [],
-    [activeToken?.chains]
-  );
+  const activeChains = useMemo(() => activeToken?.chains ?? [], [activeToken]);
 
-  const [selectedChainId, setSelectedChainId] = React.useState<string>(
+  const [selectedChainId, setSelectedChainId] = useState<string>(
     () => activeChains[0]?.id ?? ""
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     const availableChainIds = activeChains.map((chain) => chain.id);
     if (!availableChainIds.length) {
       if (selectedChainId !== "") {
@@ -80,13 +105,22 @@ export function WithdrawSection({
       }
       return;
     }
+
     if (selectedChainId && availableChainIds.includes(selectedChainId)) {
       return;
     }
-    setSelectedChainId(availableChainIds[0]);
-  }, [activeChains, selectedChainId]);
 
-  const activeChain = React.useMemo<SupportedChain | undefined>(() => {
+    const fallbackChainId = availableChainIds[0] ?? "";
+    if (selectedChainId !== fallbackChainId) {
+      setSelectedChainId(fallbackChainId);
+    }
+  }, [selectedChainId, activeChains]);
+
+  const hasTokenOptions = tokenOptions.length > 0;
+  const shouldShowInitialLoader =
+    !providedTokens && isLoadingTokens && !hasTokenOptions && !tokensError;
+
+  const activeChain = useMemo<SupportedChain | undefined>(() => {
     if (selectedChainId) {
       return activeChains.find((chain) => chain.id === selectedChainId);
     }
@@ -99,15 +133,21 @@ export function WithdrawSection({
     ? "Connect Wallet"
     : isProcessing
     ? "Processing…"
+    : isLoadingTokens
+    ? "Loading…"
     : "Withdraw";
 
-  const amountIsValid = React.useMemo(() => isPositiveNumber(amount), [amount]);
+  const amountIsValid = useMemo(() => isPositiveNumber(amount), [amount]);
 
   const buttonDisabled =
     isConnected &&
-    (isProcessing || !amountIsValid || !activeToken || !activeChain);
+    (isProcessing ||
+      isLoadingTokens ||
+      !amountIsValid ||
+      !activeToken ||
+      !activeChain);
 
-  const usdEstimate = React.useMemo(() => {
+  const usdEstimate = useMemo(() => {
     const price = activeToken?.usdPrice;
     const numericAmount = Number(amount);
     if (!price || Number.isNaN(numericAmount) || numericAmount <= 0) {
@@ -120,8 +160,8 @@ export function WithdrawSection({
     return `~$${formatted}`;
   }, [activeToken?.usdPrice, amount]);
 
-  const handleSubmit = React.useCallback(
-    (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (!isConnected) {
         openConnectModal?.();
@@ -149,27 +189,35 @@ export function WithdrawSection({
     ]
   );
 
-  const amountId = React.useId();
+  const amountId = useId();
   const balanceAmount = activeToken?.balance ?? "0.00";
   const balanceDisplay = `${balanceAmount} ${displayTokenLabel}`;
 
-  const handleMaxClick = React.useCallback(() => {
+  const handleMaxClick = useCallback(() => {
     if (balanceAmount) {
       setAmount(balanceAmount);
     }
   }, [balanceAmount]);
 
+  if (shouldShowInitialLoader) {
+    return <SectionLoading label="Loading assets…" />;
+  }
+
   return (
     <form className="flex flex-col" onSubmit={handleSubmit}>
-      {tokenOptions.length > 0 ? (
-        <TokenSelect
-          tokens={tokenOptions}
-          value={selectedTokenValue || undefined}
-          onValueChange={setSelectedTokenValue}
-        />
-      ) : null}
+      <TokenSelect
+        tokens={tokenOptions}
+        value={selectedTokenValue || undefined}
+        onValueChange={setSelectedTokenValue}
+        disabled={isProcessing || isLoadingTokens || tokenOptions.length === 0}
+      />
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
+        {tokensError ? (
+          <p className="mb-3 rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            Failed to load assets. Please try again.
+          </p>
+        ) : null}
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-1 flex-col">
             <input
@@ -178,7 +226,7 @@ export function WithdrawSection({
               placeholder="0.00"
               value={amount}
               onChange={(event) => setAmount(event.currentTarget.value)}
-              disabled={isProcessing}
+              disabled={isProcessing || isLoadingTokens || tokenOptions.length === 0}
               aria-label={`${displayTokenLabel} amount`}
               className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
             />
@@ -191,6 +239,7 @@ export function WithdrawSection({
               chains={activeChains}
               value={selectedChainId || undefined}
               onValueChange={setSelectedChainId}
+              disabled={isProcessing || isLoadingTokens}
             />
           ) : null}
         </div>
@@ -228,5 +277,22 @@ export function WithdrawSection({
         {buttonLabel}
       </Button>
     </form>
+  );
+}
+
+interface SectionLoadingProps {
+  label: string;
+}
+
+function SectionLoading({ label }: SectionLoadingProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-6 py-10 text-center text-sm font-semibold text-[#8C8C8C]">
+        <div className="flex items-center justify-center gap-3">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#8C8C8C]/50 border-t-transparent" />
+          <span>{label}</span>
+        </div>
+      </div>
+    </div>
   );
 }

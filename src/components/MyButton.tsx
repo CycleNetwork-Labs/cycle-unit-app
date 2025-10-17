@@ -1,7 +1,7 @@
-import * as React from 'react'
+import type { ButtonHTMLAttributes } from 'react'
 
 export interface MyButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  extends ButtonHTMLAttributes<HTMLButtonElement> {
   type: 'primary' | 'secondary'
 }
 

@@ -1,4 +1,10 @@
-import * as React from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 
 import chevronIcon from '../img/chevron.svg'
 import { cn } from '../lib/utils'
@@ -30,20 +36,21 @@ export function TokenSelect({
   disabled,
   className,
 }: TokenSelectProps) {
-  const [uncontrolledValue, setUncontrolledValue] = React.useState<
+  const [uncontrolledValue, setUncontrolledValue] = useState<
     string | undefined
   >(defaultValue)
 
   const isControlled = value !== undefined
   const currentValue = isControlled ? value : uncontrolledValue
-  const selectValue = currentValue ?? undefined
+  const selectValue =
+    currentValue && currentValue.length > 0 ? currentValue : undefined
 
-  const selectedToken = React.useMemo(
+  const selectedToken = useMemo(
     () => tokens.find((token) => token.value === currentValue),
     [currentValue, tokens],
   )
 
-  const handleChange = React.useCallback(
+  const handleChange = useCallback(
     (nextValue: string) => {
       if (!isControlled) {
         setUncontrolledValue(nextValue)
@@ -53,7 +60,7 @@ export function TokenSelect({
     [isControlled, onValueChange],
   )
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isControlled) {
       setUncontrolledValue(defaultValue)
     }
@@ -92,11 +99,7 @@ export function TokenSelect({
             className="flex items-center gap-2 rounded-md px-3 py-2 text-white hover:bg-white/10 focus:bg-white/10 data-[state=checked]:bg-white/10 [&:not(:last-child)]:mb-1"
           >
             <span className="flex items-center gap-2">
-              <img
-                src={token.icon}
-                alt=""
-                className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
-              />
+              <TokenAvatar icon={token.icon} label={token.label} />
               <span className="text-[14px] font-extrabold leading-[18px] text-white">
                 {token.label}
               </span>
@@ -113,7 +116,7 @@ interface TokenTriggerDisplayProps {
   placeholder: string
 }
 
-const TokenTriggerDisplay = React.forwardRef<
+const TokenTriggerDisplay = forwardRef<
   HTMLSpanElement,
   TokenTriggerDisplayProps
 >(({ token, placeholder }, ref) => {
@@ -127,11 +130,7 @@ const TokenTriggerDisplay = React.forwardRef<
 
   return (
     <span ref={ref} className="flex items-center gap-2">
-      <img
-        src={token.icon}
-        alt=""
-        className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
-      />
+      <TokenAvatar icon={token.icon} label={token.label} />
       <span className="text-[14px] font-extrabold leading-[18px] text-white">
         {token.label}
       </span>
@@ -140,3 +139,28 @@ const TokenTriggerDisplay = React.forwardRef<
 })
 
 TokenTriggerDisplay.displayName = 'TokenTriggerDisplay'
+
+interface TokenAvatarProps {
+  icon?: string
+  label: string
+}
+
+function TokenAvatar({ icon, label }: TokenAvatarProps) {
+  if (icon && icon.trim().length > 0) {
+    return (
+      <img
+        src={icon}
+        alt={label}
+        className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
+      />
+    )
+  }
+
+  const initials = label.trim().slice(0, 2).toUpperCase() || '?'
+
+  return (
+    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
+      {initials}
+    </span>
+  )
+}

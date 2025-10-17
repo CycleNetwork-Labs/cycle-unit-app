@@ -20,7 +20,7 @@ export interface SupportedChain {
 export interface TokenOption {
   value: string
   label: string
-  icon: string
+  icon?: string
 }
 
 export interface TokenWithChains extends TokenOption {

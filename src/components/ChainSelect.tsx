@@ -1,4 +1,4 @@
-import * as React from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 
 import chevronWhiteIcon from "../img/chevron-white.svg";
 import { cn } from "../lib/utils";
@@ -30,7 +30,7 @@ export function ChainSelect({
   disabled,
   className,
 }: ChainSelectProps) {
-  const [uncontrolledValue, setUncontrolledValue] = React.useState<
+  const [uncontrolledValue, setUncontrolledValue] = useState<
     string | undefined
   >(defaultValue);
 
@@ -38,12 +38,12 @@ export function ChainSelect({
   const currentValue = isControlled ? value : uncontrolledValue;
   const selectValue = currentValue ?? undefined;
 
-  const selectedChain = React.useMemo(
+  const selectedChain = useMemo(
     () => chains.find((chain) => chain.id === currentValue),
     [chains, currentValue]
   );
 
-  const handleChange = React.useCallback(
+  const handleChange = useCallback(
     (nextValue: string) => {
       if (!isControlled) {
         setUncontrolledValue(nextValue);
@@ -53,7 +53,7 @@ export function ChainSelect({
     [isControlled, onValueChange]
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isControlled) {
       setUncontrolledValue(defaultValue);
     }
@@ -92,17 +92,7 @@ export function ChainSelect({
             className="flex items-center gap-2 rounded-md px-3 py-2 text-white hover:bg-white/10 focus:bg-white/10 data-[state=checked]:bg-white/10 [&:not(:last-child)]:mb-1"
           >
             <span className="flex items-center gap-2">
-              {chain.icon ? (
-                <img
-                  src={chain.icon}
-                  alt=""
-                  className="h-8 w-8 flex-shrink-0 rounded-full object-contain"
-                />
-              ) : (
-                <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
-                  {chain.slug.slice(0, 2).toUpperCase()}
-                </span>
-              )}
+              <ChainAvatar chain={chain} />
               <span className="text-[14px] font-extrabold leading-[18px]">
                 {chain.name}
               </span>
@@ -119,7 +109,7 @@ interface ChainTriggerDisplayProps {
   placeholder: string;
 }
 
-const ChainTriggerDisplay = React.forwardRef<
+const ChainTriggerDisplay = forwardRef<
   HTMLSpanElement,
   ChainTriggerDisplayProps
 >(({ chain, placeholder }, ref) => {
@@ -136,13 +126,7 @@ const ChainTriggerDisplay = React.forwardRef<
 
   return (
     <span ref={ref} className="flex items-center gap-2 text-left">
-      {chain.icon && (
-        <img
-          src={chain.icon}
-          alt=""
-          className="h-8 w-8 flex-shrink-0 rounded-full object-contain"
-        />
-      )}
+      <ChainAvatar chain={chain} />
       <span className="truncate text-[14px] font-extrabold leading-[18px]">
         {chain.name}
       </span>
@@ -151,3 +135,24 @@ const ChainTriggerDisplay = React.forwardRef<
 });
 
 ChainTriggerDisplay.displayName = "ChainTriggerDisplay";
+
+function ChainAvatar({ chain }: { chain: SupportedChain }) {
+  if (chain.icon && chain.icon.trim().length > 0) {
+    return (
+      <img
+        src={chain.icon}
+        alt={chain.name}
+        className="h-8 w-8 flex-shrink-0 rounded-full object-contain"
+      />
+    );
+  }
+
+  const fallbackSource = chain.name || chain.slug || chain.id;
+  const initials = fallbackSource.slice(0, 2).toUpperCase();
+
+  return (
+    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
+      {initials}
+    </span>
+  );
+}

@@ -1,5 +1,3 @@
-import * as React from 'react'
-
 import {
   TransactionLayout,
   type DepositProps,
@@ -8,4 +6,3 @@ import {
 export function Deposit(props: DepositProps) {
   return <TransactionLayout defaultTab="deposit" {...props} />
 }
-

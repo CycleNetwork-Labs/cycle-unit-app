@@ -1,4 +1,9 @@
-import * as React from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import '@rainbow-me/rainbowkit/styles.css'
 import { RainbowKitProvider, lightTheme } from '@rainbow-me/rainbowkit'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -53,14 +58,14 @@ export function TransactionLayout({
   onTabChange,
   className,
 }: TransactionLayoutProps) {
-  const [queryClient] = React.useState(() => new QueryClient())
+  const [queryClient] = useState(() => new QueryClient())
 
-  const resolvedProjectId = React.useMemo(
+  const resolvedProjectId = useMemo(
     () => walletConnectProjectId ?? inferWalletConnectProjectId(),
     [walletConnectProjectId],
   )
 
-  const config = React.useMemo<Config>(() => {
+  const config = useMemo<Config>(() => {
     if (wagmiConfig) {
       return wagmiConfig
     }
@@ -128,9 +133,9 @@ function TransactionLayoutInner({
   className,
 }: TransactionLayoutInnerProps) {
   const [activeTab, setActiveTab] =
-    React.useState<TransactionTab>(defaultTab)
+    useState<TransactionTab>(defaultTab)
 
-  const handleTabChange = React.useCallback(
+  const handleTabChange = useCallback(
     (tab: TransactionTab) => {
       setActiveTab(tab)
       onTabChange?.(tab)
@@ -138,8 +143,10 @@ function TransactionLayoutInner({
     [onTabChange],
   )
 
-  React.useEffect(() => {
-    setActiveTab(defaultTab)
+  useEffect(() => {
+    setActiveTab((previous) =>
+      previous === defaultTab ? previous : defaultTab,
+    )
   }, [defaultTab])
 
   return (

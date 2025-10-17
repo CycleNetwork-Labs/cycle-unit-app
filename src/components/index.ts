@@ -11,7 +11,6 @@ export { Withdraw } from './Withdraw'
 export { TokenSelect, type TokenSelectProps } from './TokenSelect'
 export { ChainSelect, type ChainSelectProps } from './ChainSelect'
 export { MyButton, type MyButtonProps } from './MyButton'
-export { mockTokenList } from '../lib/mockTokens'
 export type {
   TokenOption,
   TokenWithChains,
