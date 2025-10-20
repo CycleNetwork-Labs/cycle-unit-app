@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import clsx from "clsx";
-import chevronIconUrl from "../../../src/img/chevron.svg";
-import selectedIconUrl from "../../../src/img/selected.svg";
+import chevronIconUrl from "cycle-unit/img/chevron.svg";
+import selectedIconUrl from "cycle-unit/img/selected.svg";
 
 export type ChainOption = {
   id: string;

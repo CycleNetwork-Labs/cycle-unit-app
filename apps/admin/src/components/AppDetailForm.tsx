@@ -1,13 +1,13 @@
 import type { SectionFormProps } from "./types";
 import { ChainSelect, type ChainOption } from "./ChainSelect";
-import arbitrumIconUrl from "../../../src/img/chains/arbitrum.svg";
-import baseIconUrl from "../../../src/img/chains/base.svg";
-import ethereumIconUrl from "../../../src/img/chains/ethereum.svg";
-import optimismIconUrl from "../../../src/img/chains/optimism.svg";
-import polygonIconUrl from "../../../src/img/chains/polygon.svg";
-import ethIconUrl from "../../../src/img/tokens/eth.svg";
-import usdcIconUrl from "../../../src/img/tokens/usdc.svg";
-import usdtIconUrl from "../../../src/img/tokens/usdt.svg";
+import arbitrumIconUrl from "cycle-unit/img/chains/arbitrum.svg";
+import baseIconUrl from "cycle-unit/img/chains/base.svg";
+import ethereumIconUrl from "cycle-unit/img/chains/ethereum.svg";
+import optimismIconUrl from "cycle-unit/img/chains/optimism.svg";
+import polygonIconUrl from "cycle-unit/img/chains/polygon.svg";
+import ethIconUrl from "cycle-unit/img/tokens/eth.svg";
+import usdcIconUrl from "cycle-unit/img/tokens/usdc.svg";
+import usdtIconUrl from "cycle-unit/img/tokens/usdt.svg";
 
 const CHAINS: ChainOption[] = [
   {

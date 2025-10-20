@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Deposit, Withdraw } from "../../src";
+import { Deposit, Withdraw } from "cycle-unit";
 
 export function App() {
   const [lastAction, setLastAction] = useState<string | null>(null);
