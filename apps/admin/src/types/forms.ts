@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 
-export type SectionFormProps = {
+export interface SectionFormProps {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   formLabel: string;
-};
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import type { FormEvent } from "react";
 import appDetailIconUrl from "../assets/app-detail.svg";
 import appInfoIconUrl from "../assets/app-info.svg";
@@ -6,7 +6,9 @@ import { AdminNavigation } from "../components/AdminNavigation";
 import { AdminSectionCard } from "../components/AdminSectionCard";
 import { AppDetailForm } from "../components/AppDetailForm";
 import { AppInfoForm } from "../components/AppInfoForm";
-import type { SectionFormProps } from "../components/types";
+import { useScrollSpy } from "../hooks/useScrollSpy";
+import type { SectionFormProps } from "../types/forms";
+import type { NavigationSection } from "../types/navigation";
 import {
   CONTENT_GAP,
   HEADER_HEIGHT,
@@ -41,26 +43,33 @@ const sections: SectionConfig[] = [
   },
 ];
 
-const SCROLL_ACTIVE_OFFSET = HEADER_HEIGHT + 32;
+const SCROLL_ACTIVE_OFFSET = HEADER_HEIGHT + NAV_TOP_OFFSET;
 
 export function Dashboard() {
-  const [activeSection, setActiveSection] = useState<string>(
-    sections[0]?.id ?? "",
+  const sectionIds = useMemo(
+    () => sections.map((section) => section.id),
+    [],
   );
-  const activeSectionRef = useRef(activeSection);
-  const scrollRafRef = useRef<number | undefined>(undefined);
 
-  const navigationItems = sections.map(({ id, title, icon }) => ({
-    id,
-    title,
-    icon,
-  }));
+  const { activeId, setActiveId } = useScrollSpy({
+    sectionIds,
+    offset: SCROLL_ACTIVE_OFFSET,
+    initialId: sections[0]?.id,
+  });
 
-  const handleNavClick = useCallback((targetId: string) => {
-    setActiveSection(targetId);
-    const targetSection = document.getElementById(targetId);
-    targetSection?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+  const navigationItems = useMemo<NavigationSection[]>(
+    () => sections.map(({ id, title, icon }) => ({ id, title, icon })),
+    [],
+  );
+
+  const handleNavClick = useCallback(
+    (targetId: string) => {
+      setActiveId(targetId);
+      const targetSection = document.getElementById(targetId);
+      targetSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    [setActiveId],
+  );
 
   const createSubmitHandler = useCallback(
     (formLabel: string) => (event: FormEvent<HTMLFormElement>) => {
@@ -73,60 +82,11 @@ export function Dashboard() {
     [],
   );
 
-  useEffect(() => {
-    activeSectionRef.current = activeSection;
-  }, [activeSection]);
-
-  useEffect(() => {
-    const sectionElements = sections
-      .map(({ id }) => document.getElementById(id))
-      .filter((element): element is HTMLElement => Boolean(element));
-
-    if (sectionElements.length === 0) {
-      return;
-    }
-
-    const determineActiveSection = () => {
-      let currentId = sectionElements[0].id;
-
-      for (const element of sectionElements) {
-        const rect = element.getBoundingClientRect();
-        if (rect.top - SCROLL_ACTIVE_OFFSET <= 0) {
-          currentId = element.id;
-        } else {
-          break;
-        }
-      }
-
-      if (currentId !== activeSectionRef.current) {
-        activeSectionRef.current = currentId;
-        setActiveSection(currentId);
-      }
-    };
-
-    const handleScroll = () => {
-      if (scrollRafRef.current !== undefined) {
-        cancelAnimationFrame(scrollRafRef.current);
-      }
-      scrollRafRef.current = requestAnimationFrame(determineActiveSection);
-    };
-
-    determineActiveSection();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      if (scrollRafRef.current !== undefined) {
-        cancelAnimationFrame(scrollRafRef.current);
-      }
-    };
-  }, []);
-
   return (
     <main className="flex flex-1" style={{ paddingBottom: `${CONTENT_GAP}px` }}>
       <AdminNavigation
         sections={navigationItems}
-        activeSectionId={activeSection}
+        activeSectionId={activeId}
         onNavigate={handleNavClick}
         gradientBackground={NAV_GRADIENT_BACKGROUND}
         width={NAV_WIDTH}

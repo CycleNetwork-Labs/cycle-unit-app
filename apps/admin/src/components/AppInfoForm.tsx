@@ -1,4 +1,4 @@
-import type { SectionFormProps } from "./types";
+import type { SectionFormProps } from "../types/forms";
 
 type AppInfoField = {
   label: string;

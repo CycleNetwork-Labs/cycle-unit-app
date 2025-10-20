@@ -4,21 +4,9 @@ import clsx from "clsx";
 import chevronIconUrl from "cycle-unit/img/chevron.svg";
 import selectedIconUrl from "cycle-unit/img/selected.svg";
 
-export type ChainOption = {
-  id: string;
-  label: string;
-  tokenSymbol: string;
-  icon: string;
-};
+import type { ChainOption, ChainSelectProps } from "../types/chain";
 
-type ChainSelectProps = {
-  chains: ChainOption[];
-  name: string;
-  defaultValue?: string;
-  placeholder?: string;
-  triggerClassName?: string;
-  className?: string;
-};
+import "./ChainSelect.css";
 
 export function ChainSelect({
   chains,
@@ -28,9 +16,6 @@ export function ChainSelect({
   triggerClassName,
   className,
 }: ChainSelectProps) {
-  const selectWidth = 390;
-  const menuBackground = "#dcdcdc";
-
   const firstValue = chains[0]?.id ?? "";
   const [value, setValue] = useState(defaultValue ?? firstValue);
 
@@ -55,17 +40,13 @@ export function ChainSelect({
   );
 
   return (
-    <div
-      className={clsx("w-[390px]", className)}
-      style={{ width: `${selectWidth}px` }}
-    >
+    <div className={clsx("chain-select", className)}>
       <SelectPrimitive.Root value={value} onValueChange={setValue} name={name}>
         <SelectPrimitive.Trigger
           className={clsx(
-            "flex w-full items-center justify-between gap-3 rounded border border-transparent bg-[#efefef] px-4 py-3 text-left text-base text-[#121212] transition-all focus-visible:border-[#33fc00] focus-visible:shadow-[0_0_0_2px_rgba(51,252,0,0.2)] data-[placeholder]:text-[#9b9b9b]",
+            "chain-select__trigger flex items-center justify-between gap-3 rounded border border-transparent bg-[#efefef] px-4 py-3 text-left text-base text-[#121212] transition-all focus-visible:border-[#33fc00] focus-visible:shadow-[0_0_0_2px_rgba(51,252,0,0.2)] data-[placeholder]:text-[#9b9b9b]",
             triggerClassName
           )}
-          style={{ width: `${selectWidth}px` }}
         >
           {selectedChain ? (
             <div className="flex min-w-0 items-center gap-3">
@@ -98,26 +79,20 @@ export function ChainSelect({
 
         <SelectPrimitive.Portal>
           <SelectPrimitive.Content
-            className="z-[200] mt-2 w-full overflow-hidden rounded-md border border-[#c9c9c9] bg-[#dcdcdc] shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-90 data-[state=open]:zoom-in-95"
+            className="chain-select__content z-[200] mt-2 overflow-hidden rounded-md border border-[#c9c9c9] shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-90 data-[state=open]:zoom-in-95"
             position="popper"
             align="start"
             sideOffset={6}
-            style={{
-              width: `${selectWidth}px`,
-              backgroundColor: menuBackground,
-            }}
           >
             <SelectPrimitive.Viewport
-              className="max-h-64 w-full bg-[#dcdcdc] p-1"
-              style={{ backgroundColor: menuBackground }}
+              className="chain-select__viewport max-h-64 w-full p-1"
             >
               <SelectPrimitive.Group>
                 {chains.map((chain) => (
                   <SelectPrimitive.Item
                     key={chain.id}
                     value={chain.id}
-                    className="relative flex w-full cursor-pointer select-none items-center justify-between gap-3 rounded bg-[#dcdcdc] px-3 py-2 text-sm outline-none transition-colors focus:bg-[#c7c7c7] focus:text-[#121212]"
-                    style={{ backgroundColor: menuBackground }}
+                    className="chain-select__item relative flex w-full cursor-pointer select-none items-center justify-between gap-3 rounded px-3 py-2 text-sm outline-none transition-colors focus:bg-[#c7c7c7] focus:text-[#121212]"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <img

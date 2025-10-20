@@ -1,0 +1,23 @@
+.chain-select {
+  --chain-select-width: 390px;
+  --chain-select-menu-bg: #dcdcdc;
+  width: var(--chain-select-width);
+  max-width: 100%;
+}
+
+.chain-select__trigger {
+  width: 100%;
+}
+
+.chain-select__content {
+  width: var(--chain-select-width);
+  background-color: var(--chain-select-menu-bg);
+}
+
+.chain-select__viewport {
+  background-color: var(--chain-select-menu-bg);
+}
+
+.chain-select__item {
+  background-color: var(--chain-select-menu-bg);
+}

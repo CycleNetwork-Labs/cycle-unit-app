@@ -1,5 +1,6 @@
-import type { SectionFormProps } from "./types";
-import { ChainSelect, type ChainOption } from "./ChainSelect";
+import type { SectionFormProps } from "../types/forms";
+import type { ChainOption } from "../types/chain";
+import { ChainSelect } from "./ChainSelect";
 import arbitrumIconUrl from "cycle-unit/img/chains/arbitrum.svg";
 import baseIconUrl from "cycle-unit/img/chains/base.svg";
 import ethereumIconUrl from "cycle-unit/img/chains/ethereum.svg";
@@ -42,30 +43,6 @@ const CHAINS: ChainOption[] = [
   },
 ];
 
-type AssetManagerField = {
-  label: string;
-  name: string;
-  type: "text" | "email";
-};
-
-const ASSET_MANAGER_FIELDS: AssetManagerField[] = [
-  {
-    label: "Manager Name",
-    name: "managerName",
-    type: "text",
-  },
-  {
-    label: "Manager Wallet",
-    name: "managerWallet",
-    type: "text",
-  },
-  {
-    label: "Contact Email",
-    name: "managerEmail",
-    type: "email",
-  },
-];
-
 type TokenConfig = {
   id: string;
   symbol: string;
@@ -100,15 +77,35 @@ export function AppDetailForm({ onSubmit, formLabel }: SectionFormProps) {
 
       <section className="mt-8 flex flex-col gap-5">
         <div className="admin-form-group">
-          <label className="admin-form-label">Assets Managers</label>
-          <input className="admin-form-control" />
-          <input className="admin-form-control" />
-          <input className="admin-form-control" />
+          <label className="admin-form-label" htmlFor="managerName">
+            Assets Managers
+          </label>
+          <input
+            id="managerName"
+            name="managerName"
+            type="text"
+            className="admin-form-control"
+            placeholder="Manager Name"
+          />
+          <input
+            id="managerWallet"
+            name="managerWallet"
+            type="text"
+            className="admin-form-control"
+            placeholder="Manager Wallet"
+          />
+          <input
+            id="managerEmail"
+            name="managerEmail"
+            type="email"
+            className="admin-form-control"
+            placeholder="Contact Email"
+          />
         </div>
       </section>
 
       <section className="mt-8 flex flex-col gap-5">
-        <div className="admin-form-group" style={{ width: "500px" }}>
+        <div className="admin-form-group w-full max-w-[500px]">
           <span className="admin-form-label">Assets Config</span>
           <div className="flex flex-col gap-3">
             {TOKENS.map((token) => (
