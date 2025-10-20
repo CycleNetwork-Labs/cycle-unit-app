@@ -18,12 +18,8 @@ export function App() {
       <div className="flex w-full max-w-[450px] flex-col gap-8">
         <header className="space-y-1">
           <h1 className="text-3xl font-semibold tracking-tight text-white">
-            Cycle UI Playground
+            Cycle Unit SDK
           </h1>
-          <p className="text-sm text-white">
-            Toggle between deposit and withdraw tabs to simulate a wallet
-            interaction.
-          </p>
         </header>
 
         <Deposit
