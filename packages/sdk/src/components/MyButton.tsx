@@ -1,8 +1,8 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes } from "react";
 
 export interface MyButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement> {
-  type: 'primary' | 'secondary'
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type"> {
+  type: "primary" | "secondary";
 }
 
 export function MyButton({ type, ...props }: MyButtonProps) {
@@ -10,5 +10,5 @@ export function MyButton({ type, ...props }: MyButtonProps) {
     <button className="my-button" {...props}>
       my button: type {type}
     </button>
-  )
+  );
 }

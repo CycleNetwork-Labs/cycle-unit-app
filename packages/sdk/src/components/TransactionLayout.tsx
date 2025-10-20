@@ -7,37 +7,13 @@ import { WagmiProvider } from "wagmi";
 
 import { createDefaultWagmiConfig } from "../integrations/wagmi/config";
 import { cn } from "../lib/utils";
-import type { DepositAction, WithdrawAction } from "../types/transaction";
-import type { TokenWithChains } from "../types/token";
+import type {
+  TransactionLayoutProps,
+  TransactionTab,
+} from "../types/components/transaction-layout";
 import bgDot from "../img/bg-dot.svg";
 import { DepositSection } from "./DepositSection";
 import { WithdrawSection } from "./WithdrawSection";
-
-export type TransactionTab = "deposit" | "withdraw";
-
-export interface TransactionLayoutProps {
-  defaultTab?: TransactionTab;
-  tokenSymbol?: string;
-  tokens?: TokenWithChains[];
-  wagmiConfig?: Config;
-  walletConnectProjectId?: string;
-  rainbowKitAppName?: string;
-  onDeposit?: (action: DepositAction) => void;
-  onWithdraw?: (action: WithdrawAction) => void;
-  isDepositProcessing?: boolean;
-  isWithdrawProcessing?: boolean;
-  onTabChange?: (tab: TransactionTab) => void;
-  className?: string;
-}
-
-export type TransactionComponentProps = Omit<
-  TransactionLayoutProps,
-  "defaultTab"
->;
-
-export interface DepositProps extends TransactionComponentProps {}
-
-export interface WithdrawProps extends TransactionComponentProps {}
 
 export function TransactionLayout({
   defaultTab = "deposit",

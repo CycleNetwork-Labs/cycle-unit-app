@@ -1,8 +1,9 @@
-import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
+import { forwardRef, useCallback, useMemo } from "react";
 
+import { useControllableState } from "../hooks/useControllableState";
 import chevronWhiteIcon from "../img/chevron-white.svg";
 import { cn } from "../lib/utils";
-import type { SupportedChain } from "../types/token";
+import { LoadingSpinner } from "../ui/loading-spinner";
 import {
   Select,
   SelectContent,
@@ -10,17 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-
-export interface ChainSelectProps {
-  chains: SupportedChain[];
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (value: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  className?: string;
-  isLoading?: boolean;
-}
+import type { ChainSelectProps } from "../types/components/select";
+import type { SupportedChain } from "../types/token";
 
 export function ChainSelect({
   chains,
@@ -32,12 +24,12 @@ export function ChainSelect({
   className,
   isLoading = false,
 }: ChainSelectProps) {
-  const [uncontrolledValue, setUncontrolledValue] = useState<
-    string | undefined
-  >(defaultValue);
+  const [currentValue, setCurrentValue] = useControllableState<string>({
+    value,
+    defaultValue,
+    onChange: onValueChange,
+  });
 
-  const isControlled = value !== undefined;
-  const currentValue = isControlled ? value : uncontrolledValue;
   const selectValue = currentValue ?? undefined;
 
   const selectedChain = useMemo(
@@ -45,23 +37,14 @@ export function ChainSelect({
     [chains, currentValue]
   );
 
+  const showLoadingPlaceholder = isLoading && chains.length === 0;
+
   const handleChange = useCallback(
     (nextValue: string) => {
-      if (!isControlled) {
-        setUncontrolledValue(nextValue);
-      }
-      onValueChange?.(nextValue);
+      setCurrentValue(nextValue);
     },
-    [isControlled, onValueChange]
+    [setCurrentValue]
   );
-
-  useEffect(() => {
-    if (!isControlled) {
-      setUncontrolledValue(defaultValue);
-    }
-  }, [defaultValue, isControlled]);
-
-  const showLoadingPlaceholder = isLoading && chains.length === 0
 
   return (
     <Select
@@ -71,8 +54,8 @@ export function ChainSelect({
     >
       <SelectTrigger
         className={cn(
-          'group flex h-auto w-auto items-center gap-[28px] rounded-[12px] border border-[#707070] bg-[#2e2e2e] px-2 py-2 text-white transition-none focus:border-[#707070] focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60',
-          className,
+          "group flex h-auto w-auto items-center gap-[28px] rounded-[12px] border border-[#707070] bg-[#2e2e2e] px-2 py-2 text-white transition-none focus:border-[#707070] focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60",
+          className
         )}
       >
         <SelectValue asChild>
@@ -83,7 +66,7 @@ export function ChainSelect({
           />
         </SelectValue>
         <div className="flex items-center gap-2">
-          {isLoading ? <SelectSpinner /> : null}
+          {isLoading ? <LoadingSpinner size="md" /> : null}
           <img
             src={chevronWhiteIcon}
             alt=""
@@ -162,14 +145,5 @@ function ChainAvatar({ chain }: { chain: SupportedChain }) {
     <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
       {initials}
     </span>
-  );
-}
-
-function SelectSpinner() {
-  return (
-    <span
-      className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-transparent"
-      aria-hidden="true"
-    />
   );
 }

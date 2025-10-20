@@ -1,74 +1,51 @@
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { forwardRef, useCallback, useMemo } from "react";
 
-import chevronIcon from '../img/chevron.svg'
-import { cn } from '../lib/utils'
+import { useControllableState } from "../hooks/useControllableState";
+import chevronIcon from "../img/chevron.svg";
+import { cn } from "../lib/utils";
+import { LoadingSpinner } from "../ui/loading-spinner";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../ui/select'
-import type { TokenOption } from '../types/token'
-
-export interface TokenSelectProps {
-  tokens: TokenOption[]
-  value?: string
-  defaultValue?: string
-  onValueChange?: (value: string) => void
-  placeholder?: string
-  disabled?: boolean
-  className?: string
-  isLoading?: boolean
-}
+} from "../ui/select";
+import type { TokenSelectProps } from "../types/components/select";
+import type { TokenOption } from "../types/token";
 
 export function TokenSelect({
   tokens,
   value,
   defaultValue,
   onValueChange,
-  placeholder = 'Select token',
+  placeholder = "Select token",
   disabled,
   className,
   isLoading = false,
 }: TokenSelectProps) {
-  const [uncontrolledValue, setUncontrolledValue] = useState<
-    string | undefined
-  >(defaultValue)
+  const [currentValue, setCurrentValue] = useControllableState<string>({
+    value,
+    defaultValue,
+    onChange: onValueChange,
+  });
 
-  const isControlled = value !== undefined
-  const currentValue = isControlled ? value : uncontrolledValue
   const selectValue =
-    currentValue && currentValue.length > 0 ? currentValue : undefined
+    currentValue && currentValue.length > 0 ? currentValue : undefined;
 
   const selectedToken = useMemo(
     () => tokens.find((token) => token.value === currentValue),
-    [currentValue, tokens],
-  )
+    [currentValue, tokens]
+  );
+
+  const showLoadingPlaceholder = isLoading && tokens.length === 0;
 
   const handleChange = useCallback(
     (nextValue: string) => {
-      if (!isControlled) {
-        setUncontrolledValue(nextValue)
-      }
-      onValueChange?.(nextValue)
+      setCurrentValue(nextValue);
     },
-    [isControlled, onValueChange],
-  )
-
-  useEffect(() => {
-    if (!isControlled) {
-      setUncontrolledValue(defaultValue)
-    }
-  }, [defaultValue, isControlled])
-
-  const showLoadingPlaceholder = isLoading && tokens.length === 0
+    [setCurrentValue]
+  );
 
   return (
     <Select
@@ -78,8 +55,8 @@ export function TokenSelect({
     >
       <SelectTrigger
         className={cn(
-          'group flex h-auto items-center justify-between gap-3 rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-2 text-white transition-none focus:border-[#707070] focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60',
-          className,
+          "group flex h-auto items-center justify-between gap-3 rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-2 text-white transition-none focus:border-[#707070] focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60",
+          className
         )}
       >
         <SelectValue asChild>
@@ -91,7 +68,7 @@ export function TokenSelect({
         </SelectValue>
 
         <div className="flex items-center gap-2">
-          {isLoading ? <SelectSpinner /> : null}
+          {isLoading ? <LoadingSpinner size="lg" /> : null}
           <img
             src={chevronIcon}
             alt=""
@@ -116,13 +93,13 @@ export function TokenSelect({
         ))}
       </SelectContent>
     </Select>
-  )
+  );
 }
 
 interface TokenTriggerDisplayProps {
-  token: TokenOption | undefined
-  placeholder: string
-  isLoading: boolean
+  token: TokenOption | undefined;
+  placeholder: string;
+  isLoading: boolean;
 }
 
 const TokenTriggerDisplay = forwardRef<
@@ -132,9 +109,9 @@ const TokenTriggerDisplay = forwardRef<
   if (!token) {
     return (
       <span ref={ref} className="text-sm font-medium text-[#707070]">
-        {isLoading ? 'Loading tokens…' : placeholder}
+        {isLoading ? "Loading tokens…" : placeholder}
       </span>
-    )
+    );
   }
 
   return (
@@ -144,14 +121,14 @@ const TokenTriggerDisplay = forwardRef<
         {token.label}
       </span>
     </span>
-  )
-})
+  );
+});
 
-TokenTriggerDisplay.displayName = 'TokenTriggerDisplay'
+TokenTriggerDisplay.displayName = "TokenTriggerDisplay";
 
 interface TokenAvatarProps {
-  icon?: string
-  label: string
+  icon?: string;
+  label: string;
 }
 
 function TokenAvatar({ icon, label }: TokenAvatarProps) {
@@ -162,22 +139,14 @@ function TokenAvatar({ icon, label }: TokenAvatarProps) {
         alt={label}
         className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
       />
-    )
+    );
   }
 
-  const initials = label.trim().slice(0, 2).toUpperCase() || '?'
+  const initials = label.trim().slice(0, 2).toUpperCase() || "?";
 
   return (
     <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#3c3c3c] text-xs font-bold uppercase">
       {initials}
     </span>
-  )
-}
-
-function SelectSpinner() {
-  return (
-    <span className="flex h-8 w-8 items-center justify-center" aria-hidden="true">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-transparent" />
-    </span>
-  )
+  );
 }
