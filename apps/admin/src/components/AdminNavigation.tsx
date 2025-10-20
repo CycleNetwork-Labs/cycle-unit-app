@@ -54,7 +54,7 @@ export function AdminNavigation({
                 key={section.id}
                 type="button"
                 onClick={() => onNavigate(section.id)}
-                className={`flex w-full items-center gap-3 border px-4 py-3 text-left text-sm font-semibold uppercase tracking-wide shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99] ${
+                className={`flex w-full items-center gap-3 border px-4 py-3 text-left text-sm font-semibold tracking-wide shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99] ${
                   isActive ? "border-transparent" : "bg-white"
                 }`}
                 style={{

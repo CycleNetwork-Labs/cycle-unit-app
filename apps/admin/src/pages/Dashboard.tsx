@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import appDetailIconUrl from "../assets/app-detail.svg";
 import appInfoIconUrl from "../assets/app-info.svg";
@@ -41,10 +41,14 @@ const sections: SectionConfig[] = [
   },
 ];
 
+const SCROLL_ACTIVE_OFFSET = HEADER_HEIGHT + 32;
+
 export function Dashboard() {
   const [activeSection, setActiveSection] = useState<string>(
     sections[0]?.id ?? "",
   );
+  const activeSectionRef = useRef(activeSection);
+  const scrollRafRef = useRef<number | undefined>(undefined);
 
   const navigationItems = sections.map(({ id, title, icon }) => ({
     id,
@@ -70,33 +74,52 @@ export function Dashboard() {
   );
 
   useEffect(() => {
-    const sectionElements = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-section-id]"),
-    );
+    activeSectionRef.current = activeSection;
+  }, [activeSection]);
+
+  useEffect(() => {
+    const sectionElements = sections
+      .map(({ id }) => document.getElementById(id))
+      .filter((element): element is HTMLElement => Boolean(element));
+
     if (sectionElements.length === 0) {
       return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+    const determineActiveSection = () => {
+      let currentId = sectionElements[0].id;
 
-        const current = visible[0]?.target as HTMLElement | undefined;
-        if (current?.id) {
-          setActiveSection(current.id);
+      for (const element of sectionElements) {
+        const rect = element.getBoundingClientRect();
+        if (rect.top - SCROLL_ACTIVE_OFFSET <= 0) {
+          currentId = element.id;
+        } else {
+          break;
         }
-      },
-      {
-        threshold: [0.35, 0.6],
-        rootMargin: "-30% 0px -30% 0px",
-      },
-    );
+      }
 
-    sectionElements.forEach((element) => observer.observe(element));
+      if (currentId !== activeSectionRef.current) {
+        activeSectionRef.current = currentId;
+        setActiveSection(currentId);
+      }
+    };
 
-    return () => observer.disconnect();
+    const handleScroll = () => {
+      if (scrollRafRef.current !== undefined) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+      scrollRafRef.current = requestAnimationFrame(determineActiveSection);
+    };
+
+    determineActiveSection();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (scrollRafRef.current !== undefined) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
   }, []);
 
   return (

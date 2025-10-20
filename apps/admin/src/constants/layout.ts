@@ -8,3 +8,4 @@ export const NAV_GRADIENT_BACKGROUND =
   "linear-gradient(90deg, #33FC00 58.97%, #DBEE04 100%)";
 export const APP_BACKGROUND_COLOR = "#f5f5f5";
 export const APP_TEXT_COLOR = "#121212";
+export const SECTION_SCROLL_MARGIN_TOP = HEADER_HEIGHT + 32;

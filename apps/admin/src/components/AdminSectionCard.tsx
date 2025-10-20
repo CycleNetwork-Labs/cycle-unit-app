@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SECTION_SCROLL_MARGIN_TOP } from "../constants/layout";
 
 type AdminSectionCardProps = {
   id: string;
@@ -19,12 +20,13 @@ export function AdminSectionCard({
     <article
       id={id}
       data-section-id
-      className="flex flex-col rounded-lg bg-white"
+      className="flex flex-col bg-white"
       style={{
         border: "1px solid #efefef",
         boxShadow: "0px 0px 8.9px 0px #00000033",
         minHeight,
         padding: "80px 40px 40px",
+        scrollMarginTop: `${SECTION_SCROLL_MARGIN_TOP}px`,
       }}
     >
       <header className="space-y-2">
