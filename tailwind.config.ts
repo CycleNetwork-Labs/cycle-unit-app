@@ -10,7 +10,6 @@ const resolveWorkspaceModule = (moduleId: string) => {
   const searchRoots = [
     "./node_modules",
     "./packages/sdk/node_modules",
-    "./apps/playground/node_modules",
     "./apps/admin/node_modules",
   ]
 
@@ -36,9 +35,7 @@ const config: Config = {
   darkMode: ["class"],
   content: [
     toPosix("packages/sdk/src/**/*.{ts,tsx}"),
-    toPosix("apps/playground/src/**/*.{ts,tsx,html}"),
     toPosix("apps/admin/src/**/*.{ts,tsx,html}"),
-    toPosix("apps/playground/index.html"),
     toPosix("apps/admin/index.html"),
   ],
   theme: {

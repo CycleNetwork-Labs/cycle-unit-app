@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-export function useWalletConnectProjectId() {
+export function useWalletConnectProjectId(): string | undefined {
   return useMemo(() => {
     const env = import.meta.env as Record<string, string | undefined>;
     return (

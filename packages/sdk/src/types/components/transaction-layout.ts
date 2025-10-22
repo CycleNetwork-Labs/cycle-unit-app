@@ -7,6 +7,7 @@ export type TransactionTab = "deposit" | "withdraw";
 
 export interface TransactionLayoutProps {
   defaultTab?: TransactionTab;
+  availableTabs?: TransactionTab[];
   tokenSymbol?: string;
   tokens?: TokenWithChains[];
   wagmiConfig?: Config;

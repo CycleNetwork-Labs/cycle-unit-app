@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import appDetailIconUrl from "../assets/app-detail.svg";
 import appInfoIconUrl from "../assets/app-info.svg";
+import appSdkIconUrl from "../assets/app-sdk.svg";
 import { AdminNavigation } from "../components/AdminNavigation";
 import { AdminLoginPrompt } from "../components/AdminLoginPrompt";
 import { AdminSectionCard } from "../components/AdminSectionCard";
 import { AppDetailForm } from "../components/AppDetailForm";
 import { AppInfoForm } from "../components/AppInfoForm";
+import { AppSdkSection } from "../components/AppSdkSection";
 import { useAdminAuth } from "../hooks/useAdminAuth";
 import { useScrollSpy } from "../hooks/useScrollSpy";
 import { useAdminAppInfo } from "../hooks/useAdminAppInfo";
@@ -39,6 +41,11 @@ const sections: SectionConfig[] = [
     id: "app-detail",
     title: "App Detail",
     icon: appDetailIconUrl,
+  },
+  {
+    id: "app-sdk",
+    title: "App SDK",
+    icon: appSdkIconUrl,
   },
 ];
 
@@ -123,14 +130,7 @@ export function Dashboard() {
     ((isAppInfoLoading || isAppInfoIdle) && !appInfo) ||
     ((isAppDetailLoading || isAppDetailIdle) && !detail)
   ) {
-    return (
-      <CenteredStatusPanel
-        tone="info"
-        title="Checking your app status…"
-        description="Please hold on while we load your admin configuration."
-        isLoading
-      />
-    );
+    return <CenteredLoader />;
   }
 
   if (isAppInfoError) {
@@ -234,6 +234,20 @@ export function Dashboard() {
             );
           }
 
+          if (section.id === "app-sdk") {
+            return (
+              <AdminSectionCard
+                key={section.id}
+                id={section.id}
+                title={section.title}
+                icon={section.icon}
+                minHeight={SECTION_MIN_HEIGHT}
+              >
+                <AppSdkSection />
+              </AdminSectionCard>
+            );
+          }
+
           return null;
         })}
       </section>
@@ -257,6 +271,18 @@ interface StatusPanelProps {
   tone?: "info" | "error" | "success";
   isLoading?: boolean;
   action?: React.ReactNode;
+}
+
+function CenteredLoader() {
+  return (
+    <main className="flex flex-1 items-center justify-center px-6 py-16">
+      <span
+        role="status"
+        aria-label="Loading"
+        className="h-8 w-8 animate-spin rounded-full border-2 border-[#121212]/20 border-t-[#121212]"
+      />
+    </main>
+  );
 }
 
 function CenteredStatusPanel(props: StatusPanelProps) {

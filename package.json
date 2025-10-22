@@ -8,9 +8,8 @@
     "dev": "pnpm --filter cycle-unit dev",
     "test": "pnpm --filter cycle-unit test",
     "typecheck": "pnpm --filter cycle-unit typecheck",
-    "playground": "pnpm --filter @cycle/playground dev",
     "admin": "pnpm --filter @cycle/admin dev",
-    "dev:all": "concurrently -k \"pnpm --filter cycle-unit dev\" \"pnpm --filter @cycle/admin dev -- --port 4001 --strictPort\" \"pnpm --filter @cycle/playground dev -- --port 4000 --strictPort\""
+    "dev:all": "concurrently -k \"pnpm --filter cycle-unit dev\" \"pnpm --filter @cycle/admin dev -- --port 4001 --strictPort\""
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

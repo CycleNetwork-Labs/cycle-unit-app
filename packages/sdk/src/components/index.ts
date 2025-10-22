@@ -1,6 +1,3 @@
-export {
-  TransactionLayout,
-} from "./TransactionLayout";
 export { Deposit } from "./Deposit";
 export { Withdraw } from "./Withdraw";
 export { TokenSelect } from "./TokenSelect";
@@ -8,7 +5,6 @@ export { ChainSelect } from "./ChainSelect";
 export { MyButton } from "./MyButton";
 
 export type {
-  TransactionLayoutProps,
   TransactionComponentProps,
   TransactionTab,
   DepositProps,

@@ -17,6 +17,7 @@ import { WithdrawSection } from "./WithdrawSection";
 
 export function TransactionLayout({
   defaultTab = "deposit",
+  availableTabs,
   tokenSymbol = "ETH",
   tokens,
   wagmiConfig,
@@ -63,6 +64,7 @@ export function TransactionLayout({
         >
           <TransactionLayoutInner
             defaultTab={defaultTab}
+            availableTabs={availableTabs}
             tokenSymbol={tokenSymbol}
             tokens={tokens}
             onDeposit={onDeposit}
@@ -82,6 +84,7 @@ interface TransactionLayoutInnerProps
   extends Pick<
     TransactionLayoutProps,
     | "defaultTab"
+    | "availableTabs"
     | "tokenSymbol"
     | "tokens"
     | "onDeposit"
@@ -94,6 +97,7 @@ interface TransactionLayoutInnerProps
 
 function TransactionLayoutInner({
   defaultTab = "deposit",
+  availableTabs,
   tokenSymbol = "ETH",
   tokens,
   onDeposit,
@@ -103,21 +107,50 @@ function TransactionLayoutInner({
   onTabChange,
   className,
 }: TransactionLayoutInnerProps) {
-  const [activeTab, setActiveTab] = useState<TransactionTab>(defaultTab);
+  const tabs = useMemo<TransactionTab[]>(() => {
+    if (!availableTabs || availableTabs.length === 0) {
+      return ["deposit", "withdraw"];
+    }
+
+    const uniqueTabs = availableTabs.filter((tab, index, array) => {
+      const isSupported = tab === "deposit" || tab === "withdraw";
+      const isFirstOccurrence = array.indexOf(tab) === index;
+      return isSupported && isFirstOccurrence;
+    });
+
+    return uniqueTabs.length > 0 ? uniqueTabs : ["deposit", "withdraw"];
+  }, [availableTabs]);
+
+  const [activeTab, setActiveTab] = useState<TransactionTab>(() => {
+    if (tabs.includes(defaultTab)) {
+      return defaultTab;
+    }
+    return tabs[0];
+  });
 
   const handleTabChange = useCallback(
     (tab: TransactionTab) => {
+      if (!tabs.includes(tab)) {
+        return;
+      }
       setActiveTab(tab);
       onTabChange?.(tab);
     },
-    [onTabChange]
+    [onTabChange, tabs]
   );
 
   useEffect(() => {
-    setActiveTab((previous) =>
-      previous === defaultTab ? previous : defaultTab
-    );
-  }, [defaultTab]);
+    const nextDefault = tabs.includes(defaultTab) ? defaultTab : tabs[0];
+    setActiveTab((previous) => {
+      if (!tabs.includes(previous)) {
+        return nextDefault;
+      }
+      if (previous === nextDefault) {
+        return previous;
+      }
+      return nextDefault;
+    });
+  }, [defaultTab, tabs]);
 
   return (
     <div className="relative inline-block w-[450px]">
@@ -140,37 +173,48 @@ function TransactionLayoutInner({
               aria-orientation="horizontal"
               className="flex items-center gap-4"
             >
-              <TabTrigger
-                label="Deposit"
-                value="deposit"
-                isActive={activeTab === "deposit"}
-                onSelect={handleTabChange}
-              />
-              <span aria-hidden="true" className="h-3 w-px bg-[#707070]" />
-              <TabTrigger
-                label="Withdraw"
-                value="withdraw"
-                isActive={activeTab === "withdraw"}
-                onSelect={handleTabChange}
-              />
+              {tabs.flatMap((tab, index) => {
+                const elements = [
+                  <TabTrigger
+                    key={`tab-${tab}`}
+                    label={tab === "deposit" ? "Deposit" : "Withdraw"}
+                    value={tab}
+                    isActive={activeTab === tab}
+                    onSelect={handleTabChange}
+                  />,
+                ];
+
+                if (index < tabs.length - 1) {
+                  elements.push(
+                    <span
+                      key={`separator-${tab}`}
+                      aria-hidden="true"
+                      className="h-3 w-px bg-[#707070]"
+                    />
+                  );
+                }
+
+                return elements;
+              })}
             </div>
 
             <div className="mt-6">
-              {activeTab === "deposit" ? (
+              {activeTab === "deposit" && tabs.includes("deposit") ? (
                 <DepositSection
                   tokenSymbol={tokenSymbol}
                   tokens={tokens}
                   isProcessing={isDepositProcessing}
                   onDeposit={onDeposit}
                 />
-              ) : (
+              ) : null}
+              {activeTab === "withdraw" && tabs.includes("withdraw") ? (
                 <WithdrawSection
                   tokenSymbol={tokenSymbol}
                   tokens={tokens}
                   isProcessing={isWithdrawProcessing}
                   onWithdraw={onWithdraw}
                 />
-              )}
+              ) : null}
             </div>
 
             <div className="mt-8 text-center text-[12px] font-extrabold">
