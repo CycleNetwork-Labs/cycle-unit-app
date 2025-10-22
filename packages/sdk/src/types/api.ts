@@ -8,6 +8,8 @@ export interface VaultAssetChainDto {
   token_symbol?: string;
   contract_address?: string;
   token_decimals?: number | string;
+  local_decimals?: number | string;
+  decimals?: number | string;
   display_name?: string;
   name?: string;
   slug?: string;

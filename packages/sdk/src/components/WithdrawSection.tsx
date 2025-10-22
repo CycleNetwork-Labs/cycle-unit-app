@@ -233,11 +233,6 @@ export function WithdrawSection({
       ) : null}
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
-        {tokensError ? (
-          <p className="mb-3 rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
-            Failed to load assets. Please try again.
-          </p>
-        ) : null}
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-1 flex-col">
             <input
@@ -289,6 +284,12 @@ export function WithdrawSection({
           </div>
         </div>
       </div>
+
+      {tokensError ? (
+        <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+          Failed to load assets. Please try again.
+        </p>
+      ) : null}
 
       <div className="mb-[16px] flex h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
         <div className="flex items-center justify-between">

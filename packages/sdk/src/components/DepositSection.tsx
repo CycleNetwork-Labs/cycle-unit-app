@@ -275,16 +275,6 @@ export function DepositSection({
       ) : null}
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mb-4 mt-[16px]">
-        {tokensError ? (
-          <p className="mb-3 rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
-            Failed to load assets. Please try again.
-          </p>
-        ) : null}
-        {executionError ? (
-          <p className="mb-3 rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
-            {executionError.message}
-          </p>
-        ) : null}
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-1 flex-col">
             <input
@@ -336,6 +326,17 @@ export function DepositSection({
           </div>
         </div>
       </div>
+
+      {tokensError ? (
+        <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+          Failed to load assets. Please try again.
+        </p>
+      ) : null}
+      {executionError ? (
+        <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+          {executionError.message}
+        </p>
+      ) : null}
 
       <div className="mb-[16px] h-[72px] flex flex-col justify-end">
         <div className="mt-auto flex items-center gap-3 rounded-md bg-[linear-gradient(90deg,rgba(51,252,0,0.1)_58.97%,rgba(219,238,4,0.1)_100%)] px-4 py-2 text-sm font-medium text-white backdrop-blur-[10px] md:text-[14px] md:leading-5">

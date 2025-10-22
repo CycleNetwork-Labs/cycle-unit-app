@@ -53,9 +53,11 @@ export async function fetchAppAssets(params: {
   });
 }
 
-export async function fetchCommonChains(params: {
-  signal?: AbortSignal;
-} = {}): Promise<CommonChainDto[]> {
+export async function fetchCommonChains(
+  params: {
+    signal?: AbortSignal;
+  } = {}
+): Promise<CommonChainDto[]> {
   const response = await apiClient.get("/v5/common/chains", {
     signal: params.signal,
   });
@@ -63,9 +65,11 @@ export async function fetchCommonChains(params: {
   return normalizeCommonChains(payload);
 }
 
-export async function fetchCommonChainIds(params: {
-  signal?: AbortSignal;
-} = {}): Promise<number[]> {
+export async function fetchCommonChainIds(
+  params: {
+    signal?: AbortSignal;
+  } = {}
+): Promise<number[]> {
   const chains = await fetchCommonChains(params);
   const ids = chains
     .map((chain) => parseChainId(chain?.chain_id))
@@ -125,7 +129,9 @@ function extractAssetList(
   return undefined;
 }
 
-function mapAssetToToken(asset: VaultAssetDto | undefined): TokenWithChains | null {
+function mapAssetToToken(
+  asset: VaultAssetDto | undefined
+): TokenWithChains | null {
   if (!asset) {
     return null;
   }
@@ -211,9 +217,7 @@ function mapAssetToToken(asset: VaultAssetDto | undefined): TokenWithChains | nu
 }
 
 function normalizeChains(
-  chainList?:
-    | VaultAssetChainDto[]
-    | Array<VaultAssetChainDto | string | number>
+  chainList?: VaultAssetChainDto[] | Array<VaultAssetChainDto | string | number>
 ): TokenWithChains["chains"] {
   if (!Array.isArray(chainList) || chainList.length === 0) {
     return [];
@@ -271,10 +275,7 @@ function mapChainDto(
     abbreviateValue(id);
 
   const slug =
-    chain.chain_slug ??
-    chain.slug ??
-    chain.chain_symbol ??
-    sanitizeSlug(name);
+    chain.chain_slug ?? chain.slug ?? chain.chain_symbol ?? sanitizeSlug(name);
 
   const icon =
     chain.icon ??
@@ -289,15 +290,12 @@ function mapChainDto(
     chain.image_url ??
     undefined;
 
-  const chainContractAddress = resolveTokenAddress([
-    chain.contract_address,
-  ]);
-  const bridgeContract = resolveTokenAddress([
-    chain.bridge_contract,
-  ]);
+  const chainContractAddress = resolveTokenAddress([chain.contract_address]);
+  const bridgeContract = resolveTokenAddress([chain.bridge_contract]);
   const networkId = parseOptionalNumber(chain.network_id);
+  // 优先使用 local_decimals（每个链上该代币的实际 decimals）
   const chainDecimals = parseOptionalNumber(
-    chain.token_decimals ?? (chain as { decimals?: number | string }).decimals
+    chain.local_decimals ?? chain.token_decimals ?? chain.decimals
   );
   const chainTokenId = parseOptionalNumber(
     (chain as { token_id?: number | string }).token_id ?? undefined
@@ -307,10 +305,7 @@ function mapChainDto(
     chain.display_name,
     chain.chain_symbol,
   ]);
-  const tokenSymbol = firstNonEmpty([
-    chain.token_symbol,
-    chain.chain_symbol,
-  ]);
+  const tokenSymbol = firstNonEmpty([chain.token_symbol, chain.chain_symbol]);
 
   return {
     id,
@@ -463,9 +458,7 @@ function parseChainId(value: string | number | undefined): number | null {
   return null;
 }
 
-function resolveTokenAddress(
-  candidates: Array<string | undefined | null>
-) {
+function resolveTokenAddress(candidates: Array<string | undefined | null>) {
   for (const candidate of candidates) {
     if (typeof candidate !== "string") {
       continue;

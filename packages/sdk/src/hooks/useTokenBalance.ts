@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useAccount, useBalance } from "wagmi";
 import { formatUnits, isAddress, type Address } from "viem";
 
@@ -18,9 +18,10 @@ interface UseTokenBalanceResult {
   refetch: () => Promise<void>;
 }
 
-export function useTokenBalance(
-  { token, chain }: UseTokenBalanceArgs
-): UseTokenBalanceResult {
+export function useTokenBalance({
+  token,
+  chain,
+}: UseTokenBalanceArgs): UseTokenBalanceResult {
   const { address } = useAccount();
   const chainId = chain?.chainId;
 
@@ -50,14 +51,30 @@ export function useTokenBalance(
     },
   });
 
+  // 追踪是否已经有过数据，只在初次加载时显示 loading
+  const hasEverHadDataRef = useRef(false);
+
+  // 当链或代币变化时，重置数据追踪状态
+  useEffect(() => {
+    hasEverHadDataRef.current = false;
+  }, [chainId, tokenAddress]);
+
+  if (balanceQuery.data) {
+    hasEverHadDataRef.current = true;
+  }
+
+  // 优先使用 chain.decimals (来自 API 的 local_decimals)
+  // 这是每个链上该代币的实际 decimals
   const decimals =
-    balanceQuery.data?.decimals ?? chain?.decimals ?? token?.decimals ?? null;
+    chain?.decimals ?? balanceQuery.data?.decimals ?? token?.decimals ?? null;
 
   const normalized = useMemo(() => {
     if (balanceQuery.data) {
       const data = balanceQuery.data;
       try {
-        const unitDecimals = data.decimals ?? chain?.decimals ?? token?.decimals ?? 18;
+        // 优先使用 chain.decimals (local_decimals from API)
+        const unitDecimals =
+          chain?.decimals ?? data.decimals ?? token?.decimals ?? 18;
         return trimNumericString(formatUnits(data.value, unitDecimals));
       } catch {
         return trimNumericString(data.formatted);
@@ -69,7 +86,7 @@ export function useTokenBalance(
     }
 
     return "0";
-  }, [balanceQuery.data, token?.balance, token?.decimals]);
+  }, [balanceQuery.data, chain?.decimals, token?.balance, token?.decimals]);
 
   const refetchBalance = balanceQuery.refetch;
 
@@ -81,11 +98,17 @@ export function useTokenBalance(
     }
   }, [refetchBalance]);
 
+  // 只在初次加载且没有数据时显示 loading
+  // 如果已经有过数据，即使在 refetch 也不显示 loading
+  const isLoading =
+    !hasEverHadDataRef.current &&
+    (balanceQuery.isLoading || balanceQuery.isFetching);
+
   return {
     formatted: normalized,
     normalized,
     decimals,
-    isLoading: balanceQuery.isLoading || balanceQuery.isFetching,
+    isLoading,
     error: (balanceQuery.error as Error) ?? null,
     refetch,
   };

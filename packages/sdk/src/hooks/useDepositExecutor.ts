@@ -20,7 +20,12 @@ import type { ChainContractsConfig } from "../constants/contracts";
 import { fetchCommonChains } from "../lib/api";
 import type { CommonChainDto } from "../types/api";
 import { ZERO_ADDRESS } from "../lib/constants";
-import { cycleAssetAbi, estimateBridgeAbi, erc20Abi, vaultAbi } from "../integrations/wagmi/abi";
+import {
+  cycleAssetAbi,
+  estimateBridgeAbi,
+  erc20Abi,
+  vaultAbi,
+} from "../integrations/wagmi/abi";
 import type { DepositAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
 
@@ -68,31 +73,36 @@ export function useDepositExecutor(
   const { switchChainAsync } = useSwitchChain();
   const walletClientQuery = useWalletClient();
 
-  const [pendingHash, setPendingHash] = useState<Hex | null>(null);
+  const [pendingTransaction, setPendingTransaction] = useState<{
+    hash: Hex;
+    chainId?: number;
+  } | null>(null);
   const pendingResolverRef = useRef<{
     resolve: () => void;
     reject: (error: Error) => void;
   } | null>(null);
 
   const waitForReceiptQuery = useWaitForTransactionReceipt({
-    hash: pendingHash ?? undefined,
+    hash: pendingTransaction?.hash ?? undefined,
+    chainId: pendingTransaction?.chainId,
+    confirmations: 1,
     query: {
-      enabled: Boolean(pendingHash),
+      enabled: Boolean(pendingTransaction?.hash),
       refetchInterval: 1_000,
     },
   });
 
   const waitForTransactionCompletion = useCallback(
-    (hash: Hex) =>
+    (hash: Hex, chainId?: number) =>
       new Promise<void>((resolve, reject) => {
         pendingResolverRef.current = { resolve, reject };
-        setPendingHash(hash);
+        setPendingTransaction({ hash, chainId });
       }),
     []
   );
 
   useEffect(() => {
-    if (!pendingHash || !pendingResolverRef.current) {
+    if (!pendingTransaction || !pendingResolverRef.current) {
       return;
     }
 
@@ -102,17 +112,17 @@ export function useDepositExecutor(
         new Error("Transaction failed.");
       pendingResolverRef.current.reject(error);
       pendingResolverRef.current = null;
-      setPendingHash(null);
+      setPendingTransaction(null);
       return;
     }
 
     if (waitForReceiptQuery.isSuccess) {
       pendingResolverRef.current.resolve();
       pendingResolverRef.current = null;
-      setPendingHash(null);
+      setPendingTransaction(null);
     }
   }, [
-    pendingHash,
+    pendingTransaction,
     waitForReceiptQuery.isError,
     waitForReceiptQuery.isSuccess,
     waitForReceiptQuery.error,
@@ -126,7 +136,7 @@ export function useDepositExecutor(
         );
         pendingResolverRef.current = null;
       }
-      setPendingHash(null);
+      setPendingTransaction(null);
     };
   }, []);
 
@@ -154,13 +164,15 @@ export function useDepositExecutor(
         if (workingClient.chain?.id !== sourceChainId && switchChainAsync) {
           await switchChainAsync({ chainId: sourceChainId });
           const refreshed = (await walletClientQuery.refetch?.())?.data;
-          workingClient = (refreshed ?? walletClientQuery.data ?? workingClient) as
-            | AppWalletClient
-            | undefined;
+          workingClient = (refreshed ??
+            walletClientQuery.data ??
+            workingClient) as AppWalletClient | undefined;
         }
 
         if (!workingClient) {
-          throw new Error("Unable to resolve wallet client for the selected chain.");
+          throw new Error(
+            "Unable to resolve wallet client for the selected chain."
+          );
         }
 
         const activeClient = workingClient;
@@ -168,7 +180,7 @@ export function useDepositExecutor(
         const extendedClient = activeClient.extend(publicActions);
         const sendTransaction = async (
           request: WriteContractRequest,
-          options?: { trackReceipt?: boolean }
+          options?: { trackReceipt?: boolean; chainId?: number }
         ) => {
           const hash = await activeClient.writeContract({
             ...request,
@@ -176,14 +188,19 @@ export function useDepositExecutor(
             account: request.account ?? defaultAccount ?? undefined,
           } as WriteContractParams);
           const shouldTrack = options?.trackReceipt ?? false;
+          const targetChainId =
+            options?.chainId ?? activeClient.chain?.id ?? sourceChainId;
           if (shouldTrack) {
-            await waitForTransactionCompletion(hash);
+            await waitForTransactionCompletion(hash, targetChainId);
           } else {
-            await extendedClient.waitForTransactionReceipt({ hash });
+            await extendedClient.waitForTransactionReceipt({
+              hash,
+              chainId: targetChainId,
+            });
           }
           return hash;
         };
-        const readContract = <TResult,>(request: {
+        const readContract = <TResult>(request: {
           address: Address;
           abi: unknown;
           functionName: string;
@@ -191,7 +208,6 @@ export function useDepositExecutor(
         }) => extendedClient.readContract<TResult>(request);
 
         const decimals = chain.decimals ?? token.decimals ?? 18;
-        const parsedAmount = parseUnits(amount, decimals);
         const isPrimaryChain = sourceChainId === vaultChainId;
 
         const fallbackContracts =
@@ -206,6 +222,10 @@ export function useDepositExecutor(
         const tokenAddress = resolveTokenAddress(chain, token);
         const isNativeToken = !tokenAddress;
 
+        // 使用 chain.decimals (local_decimals) 解析金额
+        // chain.decimals 来自 API 的 chain_list 中的 token_decimals
+        const parsedAmount = parseUnits(amount, decimals);
+
         if (isPrimaryChain) {
           await ensureApprovalIfNeeded({
             sendTransaction,
@@ -215,7 +235,29 @@ export function useDepositExecutor(
             spender: vaultAddress,
             amount: parsedAmount,
             isNativeToken,
+            chainId: sourceChainId,
           });
+
+          // 打印当前 allowance（仅限 ERC-20 代币）
+          if (!isNativeToken && tokenAddress && address) {
+            try {
+              const currentAllowance = await readContract<bigint>({
+                address: tokenAddress,
+                abi: erc20Abi,
+                functionName: "allowance",
+                args: [address, vaultAddress],
+              });
+              console.info("Current allowance before deposit", {
+                token: tokenAddress,
+                owner: address,
+                spender: vaultAddress,
+                allowance: currentAllowance.toString(),
+                requiredAmount: parsedAmount.toString(),
+              });
+            } catch (error) {
+              console.warn("Failed to read allowance before deposit", error);
+            }
+          }
 
           const depositRequest: WriteContractRequest = {
             address: vaultAddress,
@@ -233,7 +275,10 @@ export function useDepositExecutor(
             value: (depositRequest.value ?? 0n).toString(),
           });
 
-          await sendTransaction(depositRequest, { trackReceipt: true });
+          await sendTransaction(depositRequest, {
+            trackReceipt: true,
+            chainId: sourceChainId,
+          });
         } else {
           const sourceFallback = fallbackContracts[sourceChainId];
           const destinationFallback = fallbackContracts[vaultChainId];
@@ -278,7 +323,32 @@ export function useDepositExecutor(
             spender: bridgeContract,
             amount: parsedAmount,
             isNativeToken,
+            chainId: sourceChainId,
           });
+
+          // 打印当前 allowance（仅限 ERC-20 代币）
+          if (!isNativeToken && tokenAddress && address) {
+            try {
+              const currentAllowance = await readContract<bigint>({
+                address: tokenAddress,
+                abi: erc20Abi,
+                functionName: "allowance",
+                args: [address, bridgeContract],
+              });
+              console.info("Current allowance before bridgeToken", {
+                token: tokenAddress,
+                owner: address,
+                spender: bridgeContract,
+                allowance: currentAllowance.toString(),
+                requiredAmount: parsedAmount.toString(),
+              });
+            } catch (error) {
+              console.warn(
+                "Failed to read allowance before bridgeToken",
+                error
+              );
+            }
+          }
 
           const callData = encodeFunctionData({
             abi: vaultAbi,
@@ -319,7 +389,10 @@ export function useDepositExecutor(
             estimationLogs,
           });
 
-          await sendTransaction(bridgeRequest, { trackReceipt: true });
+          await sendTransaction(bridgeRequest, {
+            trackReceipt: true,
+            chainId: sourceChainId,
+          });
         }
 
         onComplete?.({
@@ -330,7 +403,8 @@ export function useDepositExecutor(
       } catch (err) {
         const errorObject = err instanceof Error ? err : new Error(String(err));
         console.error("Deposit execution failed", errorObject);
-        const publicMessage = errorObject.message?.split("\n")[0] ?? UNKNOWN_ERROR_MESSAGE;
+        const publicMessage =
+          errorObject.message?.split("\n")[0] ?? UNKNOWN_ERROR_MESSAGE;
         setError(new Error(publicMessage || UNKNOWN_ERROR_MESSAGE));
         throw errorObject;
       } finally {
@@ -369,10 +443,7 @@ function resolveTokenAddress(
   return candidate as Address;
 }
 
-function resolveTokenId(
-  chain: SupportedChain,
-  token: TokenWithChains
-): number {
+function resolveTokenId(chain: SupportedChain, token: TokenWithChains): number {
   const candidates: Array<number | null> = [
     chain.tokenId ?? null,
     token.tokenId ?? null,
@@ -402,21 +473,20 @@ function parseIntSafe(value: string | number | undefined): number | null {
 async function ensureApprovalIfNeeded(params: {
   sendTransaction: (
     request: WriteContractRequest,
-    options?: { trackReceipt?: boolean }
+    options?: { trackReceipt?: boolean; chainId?: number }
   ) => Promise<unknown>;
-  readContract: <TResult>(
-    request: {
-      address: Address;
-      abi: unknown;
-      functionName: string;
-      args?: readonly unknown[];
-    }
-  ) => Promise<TResult>;
+  readContract: <TResult>(request: {
+    address: Address;
+    abi: unknown;
+    functionName: string;
+    args?: readonly unknown[];
+  }) => Promise<TResult>;
   owner: Address | string | null;
   tokenAddress?: Address;
   spender?: Address;
   amount: bigint;
   isNativeToken: boolean;
+  chainId: number;
 }) {
   const {
     sendTransaction,
@@ -426,6 +496,7 @@ async function ensureApprovalIfNeeded(params: {
     spender,
     amount,
     isNativeToken,
+    chainId,
   } = params;
   if (isNativeToken || !tokenAddress || !spender) {
     return;
@@ -450,6 +521,12 @@ async function ensureApprovalIfNeeded(params: {
     console.warn("Failed to read token allowance", error);
   }
 
+  console.info("Approving ERC20 token", {
+    token: tokenAddress,
+    spender,
+    amount: amount.toString(),
+  });
+
   await sendTransaction(
     {
       address: tokenAddress,
@@ -457,8 +534,10 @@ async function ensureApprovalIfNeeded(params: {
       functionName: "approve",
       args: [spender, amount],
     },
-    { trackReceipt: false }
+    { trackReceipt: true, chainId }
   );
+
+  console.info("ERC20 approval confirmed, proceeding with deposit/bridge");
 }
 
 async function estimateBridgeFee(params: {
@@ -478,14 +557,7 @@ async function estimateBridgeFee(params: {
       address: cycleAsset,
       abi: estimateBridgeAbi,
       functionName: "estimateBridgeToken",
-      args: [
-        destinationNetworkId,
-        ZERO_ADDRESS,
-        0,
-        0n,
-        callData,
-        0n,
-      ],
+      args: [destinationNetworkId, ZERO_ADDRESS, 0, 0n, callData, 0n],
     });
     return {
       feeAmount: totalFee,
@@ -506,14 +578,34 @@ async function estimateBridgeFee(params: {
   }
 }
 
-function normalizeAddressValue(value?: string | Address): Address | undefined {
+type AddressLike =
+  | string
+  | Address
+  | { address?: string | Address }
+  | null
+  | undefined;
+
+function normalizeAddressValue(value?: AddressLike): Address | undefined {
   if (!value) {
     return undefined;
   }
+
   if (typeof value === "string") {
     return isAddress(value) ? (value as Address) : undefined;
   }
-  return value;
+
+  if (typeof value === "object" && "address" in value) {
+    const raw = (value as { address?: string | Address }).address;
+    if (!raw) {
+      return undefined;
+    }
+    if (typeof raw === "string") {
+      return isAddress(raw) ? (raw as Address) : undefined;
+    }
+    return raw;
+  }
+
+  return value as Address;
 }
 
 function resolveBridgeContract(params: {
@@ -567,7 +659,10 @@ async function resolveVaultNetworkIdFromCommonChains(
     const map = await ensureChainNetworkMap();
     return map.get(Math.trunc(chainId));
   } catch (error) {
-    console.warn("Failed to resolve vault network id from common chains", error);
+    console.warn(
+      "Failed to resolve vault network id from common chains",
+      error
+    );
     return undefined;
   }
 }
