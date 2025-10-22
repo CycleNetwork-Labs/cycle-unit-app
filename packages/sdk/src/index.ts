@@ -14,3 +14,4 @@ export {
 export { resolveAvailableWagmiChains } from "./lib/chains";
 export { useAppAssets } from "./hooks/useAppAssets";
 export { useTokenBalance } from "./hooks/useTokenBalance";
+export { useDepositExecutor } from "./hooks/useDepositExecutor";

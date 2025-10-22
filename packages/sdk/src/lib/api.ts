@@ -185,6 +185,9 @@ function mapAssetToToken(asset: VaultAssetDto | undefined): TokenWithChains | nu
     asset.decimals ?? asset.token_decimals ?? asset.asset_decimals
   );
   const chains = normalizeChains(asset.chain_list);
+  const tokenId = parseOptionalNumber(
+    (asset as { token_id?: number | string }).token_id ?? undefined
+  );
   const address = resolveTokenAddress([
     asset.token_address,
     asset.asset_address,
@@ -203,6 +206,7 @@ function mapAssetToToken(asset: VaultAssetDto | undefined): TokenWithChains | nu
     balance,
     address: address ?? undefined,
     decimals,
+    tokenId,
   };
 }
 
@@ -291,6 +295,9 @@ function mapChainDto(
   const chainDecimals = parseOptionalNumber(
     chain.token_decimals ?? (chain as { decimals?: number | string }).decimals
   );
+  const chainTokenId = parseOptionalNumber(
+    (chain as { token_id?: number | string }).token_id ?? undefined
+  );
   const tokenName = firstNonEmpty([
     chain.token_name,
     chain.display_name,
@@ -311,6 +318,7 @@ function mapChainDto(
     decimals: chainDecimals ?? undefined,
     tokenName: tokenName ?? undefined,
     tokenSymbol: tokenSymbol ?? undefined,
+    tokenId: chainTokenId ?? undefined,
   };
 }
 

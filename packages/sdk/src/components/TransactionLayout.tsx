@@ -15,6 +15,11 @@ import {
   FALLBACK_WAGMI_CHAINS,
   createDefaultWagmiConfig,
 } from "../integrations/wagmi/config";
+import {
+  DEFAULT_CHAIN_CONTRACTS,
+  DEFAULT_PRIMARY_CHAIN_ID,
+  type ChainContractsConfig,
+} from "../constants/contracts";
 import { resolveAvailableWagmiChains } from "../lib/chains";
 import { cn } from "../lib/utils";
 import type {
@@ -29,6 +34,8 @@ export function TransactionLayout({
   defaultTab = "deposit",
   availableTabs,
   appId,
+  primaryChainId: primaryChainIdProp,
+  contractConfig,
   tokenSymbol = "ETH",
   tokens,
   wagmiConfig,
@@ -52,6 +59,15 @@ export function TransactionLayout({
     readonly [Chain, ...Chain[]]
   >(FALLBACK_WAGMI_CHAINS);
   const [hasResolvedChains, setHasResolvedChains] = useState(false);
+
+  const primaryChainId = primaryChainIdProp ?? DEFAULT_PRIMARY_CHAIN_ID;
+  const mergedContractConfig = useMemo<Record<number, ChainContractsConfig>>(
+    () => ({
+      ...DEFAULT_CHAIN_CONTRACTS,
+      ...(contractConfig ?? {}),
+    }),
+    [contractConfig]
+  );
 
   useEffect(() => {
     if (wagmiConfig || hasResolvedChains) {
@@ -114,6 +130,8 @@ export function TransactionLayout({
             defaultTab={defaultTab}
             availableTabs={availableTabs}
             appId={appId}
+            primaryChainId={primaryChainId}
+            contractConfig={mergedContractConfig}
             tokenSymbol={tokenSymbol}
             tokens={tokens}
             onDeposit={onDeposit}
@@ -135,6 +153,8 @@ interface TransactionLayoutInnerProps
     | "defaultTab"
     | "availableTabs"
     | "appId"
+    | "primaryChainId"
+    | "contractConfig"
     | "tokenSymbol"
     | "tokens"
     | "onDeposit"
@@ -149,6 +169,8 @@ function TransactionLayoutInner({
   defaultTab = "deposit",
   availableTabs,
   appId,
+  primaryChainId,
+  contractConfig,
   tokenSymbol = "ETH",
   tokens,
   onDeposit,
@@ -251,13 +273,15 @@ function TransactionLayoutInner({
 
             <div className="mt-6">
               {activeTab === "deposit" && tabs.includes("deposit") ? (
-                <DepositSection
-                  tokenSymbol={tokenSymbol}
-                  appId={appId}
-                  tokens={tokens}
-                  isProcessing={isDepositProcessing}
-                  onDeposit={onDeposit}
-                />
+              <DepositSection
+                tokenSymbol={tokenSymbol}
+                appId={appId}
+                primaryChainId={primaryChainId}
+                contractConfig={contractConfig}
+                tokens={tokens}
+                isProcessing={isDepositProcessing}
+                onDeposit={onDeposit}
+              />
               ) : null}
               {activeTab === "withdraw" && tabs.includes("withdraw") ? (
                 <WithdrawSection

@@ -11,8 +11,10 @@ import { useAccount } from "wagmi";
 
 import infoIcon from "../img/info.svg";
 import { useAppAssets } from "../hooks/useAppAssets";
+import { useDepositExecutor } from "../hooks/useDepositExecutor";
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import { isPositiveNumber } from "../lib/utils";
+import type { ChainContractsConfig } from "../constants/contracts";
 import type { DepositAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
 import { Button } from "../ui/button";
@@ -22,6 +24,8 @@ import { TokenSelect } from "./TokenSelect";
 interface DepositSectionProps {
   tokenSymbol: string;
   appId?: string;
+  primaryChainId?: number;
+  contractConfig?: Record<number, ChainContractsConfig>;
   tokens?: TokenWithChains[];
   isProcessing: boolean;
   onDeposit?: (action: DepositAction) => void;
@@ -30,6 +34,8 @@ interface DepositSectionProps {
 export function DepositSection({
   tokenSymbol,
   appId,
+  primaryChainId,
+  contractConfig,
   tokens,
   isProcessing,
   onDeposit,
@@ -134,7 +140,7 @@ export function DepositSection({
   }, [activeChains, selectedChainId]);
 
   const displayTokenLabel = activeToken?.label ?? tokenSymbol;
-  const balanceUnitLabel = activeChain?.tokenName ?? displayTokenLabel;
+  const balanceUnitLabel = activeToken?.tokenSymbol ?? displayTokenLabel;
 
   const {
     formatted: walletBalanceFormatted,
@@ -145,9 +151,19 @@ export function DepositSection({
     chain: activeChain,
   });
 
+  const {
+    execute: executeDeposit,
+    isExecuting,
+    error: executionError,
+  } = useDepositExecutor({
+    primaryChainId,
+    contracts: contractConfig,
+    onComplete: onDeposit,
+  });
+
   const buttonLabel = !isConnected
     ? "Connect Wallet"
-    : isProcessing
+    : isProcessing || isExecuting
     ? "Processing…"
     : isLoadingTokens
     ? "Loading…"
@@ -158,6 +174,7 @@ export function DepositSection({
   const buttonDisabled =
     isConnected &&
     (isProcessing ||
+      isExecuting ||
       isLoadingTokens ||
       isBalanceLoading ||
       !amountIsValid ||
@@ -178,21 +195,31 @@ export function DepositSection({
   }, [activeToken?.usdPrice, amount]);
 
   const handleSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (!isConnected) {
         openConnectModal?.();
         return;
       }
-      if (isProcessing || !amountIsValid || !activeToken || !activeChain) {
+      if (
+        isProcessing ||
+        isExecuting ||
+        !amountIsValid ||
+        !activeToken ||
+        !activeChain
+      ) {
         return;
       }
-      onDeposit?.({
-        amount,
-        token: activeToken,
-        chain: activeChain,
-      });
-      setAmount("");
+      try {
+        await executeDeposit({
+          amount,
+          token: activeToken,
+          chain: activeChain,
+        });
+        setAmount("");
+      } catch (error) {
+        console.error(error);
+      }
     },
     [
       activeChain,
@@ -200,8 +227,9 @@ export function DepositSection({
       amount,
       amountIsValid,
       isConnected,
+      isExecuting,
       isProcessing,
-      onDeposit,
+      executeDeposit,
       openConnectModal,
     ]
   );
@@ -237,6 +265,11 @@ export function DepositSection({
         {tokensError ? (
           <p className="mb-3 rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
             Failed to load assets. Please try again.
+          </p>
+        ) : null}
+        {executionError ? (
+          <p className="mb-3 rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            {executionError.message}
           </p>
         ) : null}
         <div className="flex items-start justify-between gap-4">

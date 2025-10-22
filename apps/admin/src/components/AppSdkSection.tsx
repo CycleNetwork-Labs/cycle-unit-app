@@ -8,6 +8,8 @@ interface AppSdkSectionProps {
 export function AppSdkSection({ appId, tokensSignature }: AppSdkSectionProps) {
   return (
     <div className="flex flex-col items-center gap-8">
+      <AppSdkPreview appId={appId} refreshKey={tokensSignature} />
+
       <section className="w-full max-w-[720px] rounded-lg border border-[#121212]/10 bg-white px-6 py-5">
         <h3 className="text-lg font-semibold text-[#121212]">
           Embed the Cycle Unit SDK
@@ -32,8 +34,6 @@ import { Deposit } from "cycle-unit";
           </pre>
         </div>
       </section>
-
-      <AppSdkPreview appId={appId} refreshKey={tokensSignature} />
     </div>
   );
 }

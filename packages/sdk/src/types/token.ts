@@ -35,6 +35,10 @@ export interface SupportedChain {
    * Decimals for the token on this chain.
    */
   decimals?: number
+  /**
+   * Token identifier used by bridge contracts when available.
+   */
+  tokenId?: number
 }
 
 export interface TokenOption {
@@ -61,4 +65,12 @@ export interface TokenWithChains extends TokenOption {
    * Token decimals.
    */
   decimals?: number
+  /**
+   * Token identifier used by bridge contracts when available.
+   */
+  tokenId?: number
+  /**
+   * Symbol returned from the asset API.
+   */
+  tokenSymbol?: string
 }
