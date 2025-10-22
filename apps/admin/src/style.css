@@ -50,22 +50,27 @@ body {
 }
 
 .admin-form-control {
-  border: 1px solid transparent;
+  border: 1px solid #dcdcdc;
   border-radius: 4px;
-  background-color: #efefef;
+  background-color: #f9f9f9;
   padding: 12px 16px;
   font-size: 16px;
   font-weight: 400;
   color: #121212;
   outline: none;
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
-  width: 390px;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  width: 420px;
   max-width: 100%;
 }
 
 .admin-form-control:focus {
   border-color: #33fc00;
   box-shadow: 0 0 0 2px rgba(51, 252, 0, 0.2);
+}
+
+.admin-form-control:disabled,
+.admin-form-control[disabled] {
+  background-color: #d6d6d6;
 }
 
 .admin-form-control--textarea {

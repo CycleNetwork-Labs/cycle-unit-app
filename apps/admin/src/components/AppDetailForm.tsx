@@ -1,160 +1,354 @@
-import type { SectionFormProps } from "../types/forms";
-import type { ChainOption } from "../types/chain";
-import { ChainSelect } from "./ChainSelect";
-import arbitrumIconUrl from "cycle-unit/img/chains/arbitrum.svg";
-import baseIconUrl from "cycle-unit/img/chains/base.svg";
-import ethereumIconUrl from "cycle-unit/img/chains/ethereum.svg";
-import optimismIconUrl from "cycle-unit/img/chains/optimism.svg";
-import polygonIconUrl from "cycle-unit/img/chains/polygon.svg";
-import ethIconUrl from "cycle-unit/img/tokens/eth.svg";
-import usdcIconUrl from "cycle-unit/img/tokens/usdc.svg";
-import usdtIconUrl from "cycle-unit/img/tokens/usdt.svg";
+import type { ChangeEvent, FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import clsx from "clsx";
 
-const CHAINS: ChainOption[] = [
-  {
-    id: "ethereum",
-    label: "Ethereum Mainnet",
-    tokenSymbol: "ETH",
-    icon: ethereumIconUrl,
-  },
-  {
-    id: "arbitrum",
-    label: "Arbitrum One",
-    tokenSymbol: "ARB",
-    icon: arbitrumIconUrl,
-  },
-  {
-    id: "polygon",
-    label: "Polygon PoS",
-    tokenSymbol: "POL",
-    icon: polygonIconUrl,
-  },
-  {
-    id: "base",
-    label: "Base",
-    tokenSymbol: "BASE",
-    icon: baseIconUrl,
-  },
-  {
-    id: "optimism",
-    label: "Optimism",
-    tokenSymbol: "OP",
-    icon: optimismIconUrl,
-  },
-];
+import type {
+  AdminAppDetail,
+  AdminAppDetailToken,
+  AdminAppDetailUpdateRequest,
+} from "../types/app";
+import { useToast } from "../context/ToastContext";
 
-type TokenConfig = {
-  id: string;
-  symbol: string;
-  icon: string;
-};
+interface AppDetailFormProps {
+  detail: AdminAppDetail | null;
+  isLoading: boolean;
+  isSubmitting: boolean;
+  onSubmit: (payload: AdminAppDetailUpdateRequest) => Promise<unknown>;
+}
 
-const TOKENS: TokenConfig[] = [
-  { id: "eth", symbol: "ETH", icon: ethIconUrl },
-  { id: "usdc", symbol: "USDC", icon: usdcIconUrl },
-  { id: "usdt", symbol: "USDT", icon: usdtIconUrl },
-];
+const MIN_MANAGER_ROWS = 1;
 
-export function AppDetailForm({ onSubmit, formLabel }: SectionFormProps) {
+export function AppDetailForm({
+  detail,
+  isLoading,
+  isSubmitting,
+  onSubmit,
+}: AppDetailFormProps) {
+  const { showToast } = useToast();
+  const [managers, setManagers] = useState<string[]>(() =>
+    createInitialManagers(detail?.managers)
+  );
+  const [selectedTokens, setSelectedTokens] = useState<number[]>([]);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusTone, setStatusTone] = useState<"success" | "error" | null>(null);
+
+  useEffect(() => {
+    setManagers(createInitialManagers(detail?.managers));
+  }, [detail?.appId, detail?.managers]);
+
+  useEffect(() => {
+    if (!detail?.tokens) {
+      setSelectedTokens([]);
+      return;
+    }
+    setSelectedTokens(
+      detail.tokens.filter((token) => token.display).map((token) => token.id)
+    );
+  }, [detail?.tokens]);
+
+  useEffect(() => {
+    if (isSubmitting) {
+      setStatusMessage(null);
+      setStatusTone(null);
+    }
+  }, [isSubmitting]);
+
+  const handleManagerChange = (index: number) => (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const { value } = event.target;
+    setManagers((previous) => {
+      const next = [...previous];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const handleAddManager = () => {
+    setManagers((previous) => [...previous, ""]);
+  };
+
+  const handleRemoveManager = (index: number) => {
+    setManagers((previous) => {
+      if (previous.length <= MIN_MANAGER_ROWS) {
+        return previous;
+      }
+      return previous.filter((_, position) => position !== index);
+    });
+  };
+
+  const handleToggleToken = (tokenId: number) => {
+    setSelectedTokens((previous) => {
+      if (previous.includes(tokenId)) {
+        return previous.filter((id) => id !== tokenId);
+      }
+      return [...previous, tokenId];
+    });
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!detail?.appId) {
+      setStatusTone("error");
+      setStatusMessage("App detail is not available. Please try again later.");
+      return;
+    }
+
+    const cleanedManagers = managers
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+
+    const payload: AdminAppDetailUpdateRequest = {
+      appId: detail.appId,
+      managers: cleanedManagers,
+      tokens: selectedTokens,
+    };
+
+    try {
+      await onSubmit(payload);
+      setStatusTone(null);
+      setStatusMessage(null);
+      showToast({
+        message: "App detail updated successfully.",
+        tone: "success",
+      });
+    } catch (error) {
+      setStatusTone("error");
+      setStatusMessage(extractErrorMessage(error));
+    }
+  };
+
+  const isFormDisabled = isLoading || !detail;
+  const isSubmitDisabled = isSubmitting || isFormDisabled;
+
+  const hasTokens = (detail?.tokens?.length ?? 0) > 0;
+
+  const managerLabel = useMemo(() => {
+    const count = managers.filter((value) => value.trim().length > 0).length;
+    return `Asset Managers (${count})`;
+  }, [managers]);
+
   return (
-    <form
-      className="admin-form"
-      onSubmit={onSubmit}
-      data-form-label={formLabel}
-    >
-      <section className="flex flex-col gap-4">
+    <form className="admin-form mt-10" onSubmit={handleSubmit}>
+      <fieldset
+        className="space-y-6"
+        disabled={isFormDisabled || isSubmitting}
+        aria-busy={isSubmitting}
+      >
         <div className="admin-form-group">
-          <label className="admin-form-label" htmlFor="configuredChain">
-            Chain Select
-          </label>
-          <ChainSelect
-            name="configuredChain"
-            chains={CHAINS}
-            defaultValue={CHAINS[0]?.id}
-          />
-        </div>
-      </section>
-
-      <section className="mt-8 flex flex-col gap-5">
-        <div className="admin-form-group">
-          <label className="admin-form-label" htmlFor="managerName">
-            Assets Managers
+          <label className="admin-form-label" htmlFor="detail-app-id">
+            App ID
           </label>
           <input
-            id="managerName"
-            name="managerName"
-            type="text"
-            className="admin-form-control"
-            placeholder="Manager Name"
-          />
-          <input
-            id="managerWallet"
-            name="managerWallet"
-            type="text"
-            className="admin-form-control"
-            placeholder="Manager Wallet"
-          />
-          <input
-            id="managerEmail"
-            name="managerEmail"
-            type="email"
-            className="admin-form-control"
-            placeholder="Contact Email"
+            id="detail-app-id"
+            className="admin-form-control disabled:cursor-not-allowed disabled:bg-[#f5f5f5]"
+            value={detail?.appId ?? ""}
+            readOnly
+            disabled
           />
         </div>
-      </section>
 
-      <section className="mt-8 flex flex-col gap-5">
-        <div className="admin-form-group w-full max-w-[500px]">
-          <span className="admin-form-label">Assets Config</span>
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <label className="admin-form-label" htmlFor="manager-0">
+              {managerLabel}
+            </label>
+            <button
+              type="button"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#33fc00] bg-[#33fc00]/10 text-[#0b5a00] transition hover:bg-[#33fc00]/20 disabled:opacity-40"
+              onClick={handleAddManager}
+              disabled={isFormDisabled}
+              aria-label="Add manager"
+            >
+              <AddIcon />
+            </button>
+          </div>
+
           <div className="flex flex-col gap-3">
-            {TOKENS.map((token) => (
-              <div
-                key={token.id}
-                className="flex h-20 w-full items-center justify-between border border-[#efefef] bg-white p-6"
-              >
-                <div className="flex items-center gap-3">
-                  <img
-                    src={token.icon}
-                    alt={`${token.symbol} token`}
-                    className="h-8 w-8"
-                  />
-                  <span className="text-base font-semibold text-[#121212]">
-                    {token.symbol}
-                  </span>
-                </div>
-
-                <div className="flex gap-3">
-                  {CHAINS.map((chain) => {
-                    const checkboxId = `${token.id}-${chain.id}`;
-                    return (
-                      <div key={checkboxId} className="flex items-center gap-2">
-                        <input
-                          id={checkboxId}
-                          name={`assetConfig-${token.id}-${chain.id}`}
-                          type="checkbox"
-                          value={chain.id}
-                          className="h-4 w-4 rounded border-[#dcdcdc] text-[#33fc00] focus:ring-[#33fc00]"
-                        />
-                        <label
-                          htmlFor={checkboxId}
-                          className="text-sm font-medium uppercase tracking-wide text-[#121212]"
-                        >
-                          {chain.tokenSymbol}
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
+            {managers.map((manager, index) => (
+              <div key={`manager-${index}`} className="flex items-center gap-3">
+                <input
+                  id={`manager-${index}`}
+                  className="admin-form-control"
+                  placeholder="0x..."
+                  value={manager}
+                  onChange={handleManagerChange(index)}
+                  style={{ width: 420 }}
+                />
+                <button
+                  type="button"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-red-300 bg-red-100 text-red-700 shadow-sm transition hover:bg-red-200 disabled:opacity-40"
+                  onClick={() => handleRemoveManager(index)}
+                  disabled={managers.length <= MIN_MANAGER_ROWS}
+                  aria-label="Remove manager"
+                >
+                  <RemoveIcon />
+                </button>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <button type="submit" className="admin-form-submit">
-        Submit
-      </button>
+        <section className="flex flex-col gap-4">
+          <span className="admin-form-label">Supported Tokens</span>
+          {hasTokens ? (
+            <div className="flex flex-col gap-4">
+              {detail?.tokens.map((token) => (
+                <TokenToggleRow
+                  key={token.id}
+                  token={token}
+                  isSelected={selectedTokens.includes(token.id)}
+                  onToggle={() => handleToggleToken(token.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-[#121212]/70">
+              No token configurations found for this app.
+            </p>
+          )}
+        </section>
+      </fieldset>
+
+      {statusMessage && (
+        <p
+          className={clsx(
+            "mt-4 text-sm font-medium",
+            statusTone === "success" ? "text-emerald-600" : "text-red-500"
+          )}
+        >
+          {statusMessage}
+        </p>
+      )}
+
+      <div className="mt-6 flex items-center justify-end">
+        <button
+          type="submit"
+          className="admin-form-submit"
+          disabled={isSubmitDisabled}
+        >
+          {isSubmitting ? "Submitting..." : "Submit"}
+        </button>
+      </div>
     </form>
   );
+}
+
+function AddIcon() {
+  return (
+    <svg
+      role="img"
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M9 4v10M4 9h10"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function RemoveIcon() {
+  return (
+    <svg
+      role="img"
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M5 5l8 8M13 5l-8 8"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function TokenToggleRow({
+  token,
+  isSelected,
+  onToggle,
+}: {
+  token: AdminAppDetailToken;
+  isSelected: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <label
+      htmlFor={`token-${token.id}`}
+      className={clsx(
+        "flex w-[500px] items-center justify-between gap-4 rounded-lg border px-5 py-4 transition",
+        isSelected
+          ? "border-[#33fc00]/70 bg-[#33fc00]/10"
+          : "border-[#efefef] bg-white hover:border-[#dcdcdc]"
+      )}
+    >
+      <div className="flex items-center gap-4">
+        {token.icon ? (
+          <img
+            src={token.icon}
+            alt={`${token.symbol} icon`}
+            className="h-10 w-10 rounded-full bg-white object-contain"
+          />
+        ) : (
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#efefef] text-sm font-semibold uppercase text-[#121212]">
+            {token.symbol.slice(0, 2)}
+          </div>
+        )}
+        <div className="flex flex-col gap-1">
+          <span className="text-base font-semibold uppercase text-[#121212]">
+            {token.symbol}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {token.chains.map((chain) => (
+              <span
+                key={`${token.id}-chain-${chain.id}`}
+                className="rounded-full border border-[#dcdcdc] px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-[#121212]"
+              >
+                {chain.symbol || chain.id}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <input
+        id={`token-${token.id}`}
+        type="checkbox"
+        checked={isSelected}
+        onChange={onToggle}
+        className="h-5 w-5 rounded border-[#dcdcdc] text-[#33fc00] focus:ring-[#33fc00]"
+      />
+    </label>
+  );
+}
+
+function createInitialManagers(initialManagers: string[] | undefined): string[] {
+  if (initialManagers && initialManagers.length > 0) {
+    return [...initialManagers];
+  }
+  return Array.from({ length: MIN_MANAGER_ROWS }, () => "");
+}
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  if (typeof error === "string") {
+    return error;
+  }
+  return "Unable to update app detail. Please try again.";
 }

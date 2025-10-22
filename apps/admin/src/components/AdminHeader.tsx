@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
 
 import logoUrl from "../assets/logo.svg";
+import { AdminLoginButton } from "./AdminLoginButton";
 
-const HEADER_LINKS = ["Docs", "Github", "Login"];
+const HEADER_LINKS = ["Docs", "Github"];
 
 interface AdminHeaderProps {
   horizontalPadding: number;
@@ -30,6 +31,7 @@ export function AdminHeader({ horizontalPadding }: AdminHeaderProps) {
             {label}
           </button>
         ))}
+        <AdminLoginButton variant="dark" />
       </div>
     </header>
   );

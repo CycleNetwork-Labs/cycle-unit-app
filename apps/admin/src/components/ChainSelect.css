@@ -1,5 +1,5 @@
 .chain-select {
-  --chain-select-width: 390px;
+  --chain-select-width: 420px;
   --chain-select-menu-bg: #dcdcdc;
   width: var(--chain-select-width);
   max-width: 100%;

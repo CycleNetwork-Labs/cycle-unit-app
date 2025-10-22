@@ -27,7 +27,7 @@ const resolveWorkspaceModule = (moduleId: string) => {
   return require.resolve(moduleId)
 }
 
-const tailwindcssAnimate = require(resolveWorkspaceModule("tailwindcss-animate"))
+const tailwindcssAnimate = loadOptionalPlugin("tailwindcss-animate")
 
 const toPosix = (...segments: string[]) =>
   path.join(workspaceRoot, ...segments).replace(/\\/g, "/")
@@ -95,3 +95,11 @@ const config: Config = {
 }
 
 export default config
+
+function loadOptionalPlugin(moduleId: string) {
+  try {
+    return require(resolveWorkspaceModule(moduleId))
+  } catch {
+    return () => {}
+  }
+}

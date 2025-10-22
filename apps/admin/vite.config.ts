@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
-      // "cycle-unit": path.resolve(__dirname, "../../packages/sdk/src"),
+      "cycle-unit": path.resolve(__dirname, "../../packages/sdk/src"),
     },
   },
 });

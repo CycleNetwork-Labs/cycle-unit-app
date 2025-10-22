@@ -1,13 +1,17 @@
-import { useCallback, useMemo } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import clsx from "clsx";
 import appDetailIconUrl from "../assets/app-detail.svg";
 import appInfoIconUrl from "../assets/app-info.svg";
 import { AdminNavigation } from "../components/AdminNavigation";
+import { AdminLoginPrompt } from "../components/AdminLoginPrompt";
 import { AdminSectionCard } from "../components/AdminSectionCard";
 import { AppDetailForm } from "../components/AppDetailForm";
 import { AppInfoForm } from "../components/AppInfoForm";
+import { useAdminAuth } from "../hooks/useAdminAuth";
 import { useScrollSpy } from "../hooks/useScrollSpy";
-import type { SectionFormProps } from "../types/forms";
+import { useAdminAppInfo } from "../hooks/useAdminAppInfo";
+import { useAdminAppDetail } from "../hooks/useAdminAppDetail";
 import type { NavigationSection } from "../types/navigation";
 import {
   CONTENT_GAP,
@@ -19,13 +23,10 @@ import {
   SECTION_MIN_HEIGHT,
 } from "../constants/layout";
 
-type SectionComponent = (props: SectionFormProps) => JSX.Element;
-
 type SectionConfig = {
   id: string;
   title: string;
   icon: string;
-  Form: SectionComponent;
 };
 
 const sections: SectionConfig[] = [
@@ -33,19 +34,52 @@ const sections: SectionConfig[] = [
     id: "app-info",
     title: "App Info",
     icon: appInfoIconUrl,
-    Form: AppInfoForm,
   },
   {
     id: "app-detail",
     title: "App Detail",
     icon: appDetailIconUrl,
-    Form: AppDetailForm,
   },
 ];
 
 const SCROLL_ACTIVE_OFFSET = HEADER_HEIGHT + NAV_TOP_OFFSET;
 
 export function Dashboard() {
+  const { isAuthenticated } = useAdminAuth();
+  const navigate = useNavigate();
+  const {
+    appInfo,
+    isLoading: isAppInfoLoading,
+    isIdle: isAppInfoIdle,
+    error: appInfoError,
+    isError: isAppInfoError,
+    isMissingAppInfo,
+    refetch: refetchAppInfo,
+    updateAppInfo,
+    isUpdating: isUpdatingAppInfo,
+  } = useAdminAppInfo();
+
+  const {
+    detail,
+    isLoading: isAppDetailLoading,
+    isIdle: isAppDetailIdle,
+    error: appDetailError,
+    isError: isAppDetailError,
+    refetch: refetchAppDetail,
+    updateDetail: updateAppDetail,
+    isUpdating: isUpdatingAppDetail,
+  } = useAdminAppDetail();
+
+  useEffect(() => {
+    if (isAuthenticated && isMissingAppInfo) {
+      navigate("/create-app", { replace: true });
+    }
+  }, [isAuthenticated, isMissingAppInfo, navigate]);
+
+  const handleRetry = useCallback(() => {
+    refetchAppInfo();
+  }, [refetchAppInfo]);
+
   const sectionIds = useMemo(
     () => sections.map((section) => section.id),
     [],
@@ -71,16 +105,77 @@ export function Dashboard() {
     [setActiveId],
   );
 
-  const createSubmitHandler = useCallback(
-    (formLabel: string) => (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const formData = new FormData(form);
-      const data = Object.fromEntries(formData.entries());
-      console.info(`[admin] ${formLabel} submitted`, data);
-    },
-    [],
-  );
+  if (!isAuthenticated) {
+    return <AdminLoginPrompt />;
+  }
+
+  if (isMissingAppInfo) {
+    return (
+      <CenteredStatusPanel
+        tone="info"
+        title="Redirecting to create your first app…"
+        description="We couldn’t find an existing app. Taking you to the setup flow."
+      />
+    );
+  }
+
+  if (
+    ((isAppInfoLoading || isAppInfoIdle) && !appInfo) ||
+    ((isAppDetailLoading || isAppDetailIdle) && !detail)
+  ) {
+    return (
+      <CenteredStatusPanel
+        tone="info"
+        title="Checking your app status…"
+        description="Please hold on while we load your admin configuration."
+        isLoading
+      />
+    );
+  }
+
+  if (isAppInfoError) {
+    return (
+      <CenteredStatusPanel
+        tone="error"
+        title="Unable to load app info"
+        description={
+          extractErrorMessage(appInfoError) ??
+          "Something went wrong while fetching the app info. Try again shortly."
+        }
+        action={
+          <button
+            type="button"
+            className="rounded border border-[#121212]/20 px-4 py-2 text-sm font-semibold uppercase tracking-wide text-[#121212] transition hover:bg-[#121212]/5"
+            onClick={handleRetry}
+          >
+            Retry
+          </button>
+        }
+      />
+    );
+  }
+
+  if (isAppDetailError) {
+    return (
+      <CenteredStatusPanel
+        tone="error"
+        title="Unable to load app detail"
+        description={
+          extractErrorMessage(appDetailError) ??
+          "Something went wrong while fetching the app detail. Try again shortly."
+        }
+        action={
+          <button
+            type="button"
+            className="rounded border border-[#121212]/20 px-4 py-2 text-sm font-semibold uppercase tracking-wide text-[#121212] transition hover:bg-[#121212]/5"
+            onClick={refetchAppDetail}
+          >
+            Retry
+          </button>
+        }
+      />
+    );
+  }
 
   return (
     <main className="flex flex-1" style={{ paddingBottom: `${CONTENT_GAP}px` }}>
@@ -101,23 +196,99 @@ export function Dashboard() {
         style={{ paddingRight: `${PAGE_PADDING_X}px` }}
       >
         {sections.map((section) => {
-          const SectionForm = section.Form;
-          return (
-            <AdminSectionCard
-              key={section.id}
-              id={section.id}
-              title={section.title}
-              icon={section.icon}
-              minHeight={SECTION_MIN_HEIGHT}
-            >
-              <SectionForm
-                onSubmit={createSubmitHandler(section.title)}
-                formLabel={section.title}
-              />
-            </AdminSectionCard>
-          );
+          if (section.id === "app-info") {
+            return (
+              <AdminSectionCard
+                key={section.id}
+                id={section.id}
+                title={section.title}
+                icon={section.icon}
+                minHeight={SECTION_MIN_HEIGHT}
+              >
+                <AppInfoForm
+                  info={appInfo ?? null}
+                  isLoading={isAppInfoLoading}
+                  isSubmitting={isUpdatingAppInfo}
+                  onSubmit={updateAppInfo}
+                />
+              </AdminSectionCard>
+            );
+          }
+
+          if (section.id === "app-detail") {
+            return (
+              <AdminSectionCard
+                key={section.id}
+                id={section.id}
+                title={section.title}
+                icon={section.icon}
+                minHeight={SECTION_MIN_HEIGHT}
+              >
+                <AppDetailForm
+                  detail={detail ?? null}
+                  isLoading={isAppDetailLoading}
+                  isSubmitting={isUpdatingAppDetail}
+                  onSubmit={updateAppDetail}
+                />
+              </AdminSectionCard>
+            );
+          }
+
+          return null;
         })}
       </section>
+    </main>
+  );
+}
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  if (typeof error === "string") {
+    return error;
+  }
+  return "Unknown error occurred.";
+}
+
+interface StatusPanelProps {
+  title: string;
+  description?: string;
+  tone?: "info" | "error" | "success";
+  isLoading?: boolean;
+  action?: React.ReactNode;
+}
+
+function CenteredStatusPanel(props: StatusPanelProps) {
+  const { title, description, tone = "info", isLoading, action } = props;
+  const toneStyles = {
+    info: "border-[#121212]/10 bg-white text-[#121212]",
+    success: "border-emerald-200 bg-white text-emerald-800",
+    error: "border-red-200 bg-white text-red-700",
+  } as const;
+
+  return (
+    <main className="flex flex-1 items-center justify-center px-6 py-16">
+      <div
+        className={clsx(
+          "flex w-full max-w-md flex-col items-center gap-4 rounded-xl border px-8 py-10 text-center shadow-[0_12px_30px_rgba(0,0,0,0.08)]",
+          toneStyles[tone]
+        )}
+      >
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {description ? (
+          <p className="text-sm text-[#121212]/70">{description}</p>
+        ) : null}
+        {isLoading ? (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#121212]/30 border-t-[#121212]" />
+            <span className="text-xs font-medium text-[#121212]/60">
+              Loading…
+            </span>
+          </div>
+        ) : null}
+        {action ? <div className="mt-2">{action}</div> : null}
+      </div>
     </main>
   );
 }
