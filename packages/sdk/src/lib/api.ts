@@ -8,6 +8,7 @@ import type {
   VaultAssetsEnvelope,
 } from "../types/api";
 import type { TokenWithChains } from "../types/token";
+import { isAddress } from "viem";
 
 const envBaseUrl =
   typeof process !== "undefined" && typeof process.env === "object"
@@ -29,15 +30,27 @@ export async function fetchVaultAssets(params: {
   signal?: AbortSignal;
 }): Promise<TokenWithChains[]> {
   const { vault, signal } = params;
-  const query = new URLSearchParams({ vault });
-  const response = await apiClient.get(
-    `/v5/common/assets?${query.toString()}`,
-    {
-      signal,
-    }
-  );
-  const payload = await apiClient.json<VaultAssetsEnvelope>(response);
-  return normalizeVaultAssets(payload);
+  if (!vault) {
+    return [];
+  }
+  return fetchAssets({
+    query: new URLSearchParams({ vault }),
+    signal,
+  });
+}
+
+export async function fetchAppAssets(params: {
+  appId: string;
+  signal?: AbortSignal;
+}): Promise<TokenWithChains[]> {
+  const { appId, signal } = params;
+  if (!appId) {
+    return [];
+  }
+  return fetchAssets({
+    query: new URLSearchParams({ app_id: appId }),
+    signal,
+  });
 }
 
 export async function fetchCommonChains(params: {
@@ -168,7 +181,18 @@ function mapAssetToToken(asset: VaultAssetDto | undefined): TokenWithChains | nu
       asset.token_balance ??
       asset.display_balance
   );
+  const decimals = parseOptionalNumber(
+    asset.decimals ?? asset.token_decimals ?? asset.asset_decimals
+  );
   const chains = normalizeChains(asset.chain_list);
+  const address = resolveTokenAddress([
+    asset.token_address,
+    asset.asset_address,
+    asset.address,
+    asset.asset_id,
+    asset.id,
+    asset.value,
+  ]);
 
   return {
     value,
@@ -177,6 +201,8 @@ function mapAssetToToken(asset: VaultAssetDto | undefined): TokenWithChains | nu
     chains,
     usdPrice,
     balance,
+    address: address ?? undefined,
+    decimals,
   };
 }
 
@@ -211,6 +237,10 @@ function mapChainDto(
       slug: sanitizeSlug(String(id)),
     };
   }
+
+  const numericChainId = parseChainId(
+    (chain.chain_id ?? chain.network_id) as string | number | undefined
+  );
 
   const id = firstNonEmpty([
     typeof chain.chain_id === "number"
@@ -255,11 +285,32 @@ function mapChainDto(
     chain.image_url ??
     undefined;
 
+  const chainContractAddress = resolveTokenAddress([
+    chain.contract_address,
+  ]);
+  const chainDecimals = parseOptionalNumber(
+    chain.token_decimals ?? (chain as { decimals?: number | string }).decimals
+  );
+  const tokenName = firstNonEmpty([
+    chain.token_name,
+    chain.display_name,
+    chain.chain_symbol,
+  ]);
+  const tokenSymbol = firstNonEmpty([
+    chain.token_symbol,
+    chain.chain_symbol,
+  ]);
+
   return {
     id,
     name,
     slug,
     icon,
+    chainId: numericChainId ?? undefined,
+    contractAddress: chainContractAddress ?? undefined,
+    decimals: chainDecimals ?? undefined,
+    tokenName: tokenName ?? undefined,
+    tokenSymbol: tokenSymbol ?? undefined,
   };
 }
 
@@ -305,6 +356,21 @@ function sanitizeSlug(value: string): string {
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
+}
+
+async function fetchAssets(params: {
+  query: URLSearchParams;
+  signal?: AbortSignal;
+}): Promise<TokenWithChains[]> {
+  const { query, signal } = params;
+  const response = await apiClient.get(
+    `/v5/common/assets?${query.toString()}`,
+    {
+      signal,
+    }
+  );
+  const payload = await apiClient.json<VaultAssetsEnvelope>(response);
+  return normalizeVaultAssets(payload);
 }
 
 function normalizeCommonChains(
@@ -380,5 +446,20 @@ function parseChainId(value: string | number | undefined): number | null {
     }
   }
 
+  return null;
+}
+
+function resolveTokenAddress(
+  candidates: Array<string | undefined | null>
+) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") {
+      continue;
+    }
+    const trimmed = candidate.trim();
+    if (isAddress(trimmed)) {
+      return trimmed as `0x${string}`;
+    }
+  }
   return null;
 }

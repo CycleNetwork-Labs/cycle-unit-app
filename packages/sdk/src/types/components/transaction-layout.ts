@@ -9,6 +9,10 @@ export interface TransactionLayoutProps {
   defaultTab?: TransactionTab;
   availableTabs?: TransactionTab[];
   tokenSymbol?: string;
+  /**
+   * Identifier used to fetch available assets from the Cycle API.
+   */
+  appId?: string;
   tokens?: TokenWithChains[];
   wagmiConfig?: Config;
   walletConnectProjectId?: string;

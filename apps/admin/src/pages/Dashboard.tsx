@@ -103,6 +103,15 @@ export function Dashboard() {
     [],
   );
 
+  const appTokensSignature = useMemo(() => {
+    if (!detail?.tokens || detail.tokens.length === 0) {
+      return "none";
+    }
+    return detail.tokens
+      .map((token) => `${token.id}:${token.display ? 1 : 0}`)
+      .join("|");
+  }, [detail?.tokens]);
+
   const handleNavClick = useCallback(
     (targetId: string) => {
       setActiveId(targetId);
@@ -243,7 +252,7 @@ export function Dashboard() {
                 icon={section.icon}
                 minHeight={SECTION_MIN_HEIGHT}
               >
-                <AppSdkSection />
+                <AppSdkSection appId={appInfo?.appId} tokensSignature={appTokensSignature} />
               </AdminSectionCard>
             );
           }

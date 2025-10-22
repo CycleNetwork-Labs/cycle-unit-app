@@ -28,6 +28,7 @@ import { WithdrawSection } from "./WithdrawSection";
 export function TransactionLayout({
   defaultTab = "deposit",
   availableTabs,
+  appId,
   tokenSymbol = "ETH",
   tokens,
   wagmiConfig,
@@ -112,6 +113,7 @@ export function TransactionLayout({
           <TransactionLayoutInner
             defaultTab={defaultTab}
             availableTabs={availableTabs}
+            appId={appId}
             tokenSymbol={tokenSymbol}
             tokens={tokens}
             onDeposit={onDeposit}
@@ -132,6 +134,7 @@ interface TransactionLayoutInnerProps
     TransactionLayoutProps,
     | "defaultTab"
     | "availableTabs"
+    | "appId"
     | "tokenSymbol"
     | "tokens"
     | "onDeposit"
@@ -145,6 +148,7 @@ interface TransactionLayoutInnerProps
 function TransactionLayoutInner({
   defaultTab = "deposit",
   availableTabs,
+  appId,
   tokenSymbol = "ETH",
   tokens,
   onDeposit,
@@ -249,6 +253,7 @@ function TransactionLayoutInner({
               {activeTab === "deposit" && tabs.includes("deposit") ? (
                 <DepositSection
                   tokenSymbol={tokenSymbol}
+                  appId={appId}
                   tokens={tokens}
                   isProcessing={isDepositProcessing}
                   onDeposit={onDeposit}
@@ -257,6 +262,7 @@ function TransactionLayoutInner({
               {activeTab === "withdraw" && tabs.includes("withdraw") ? (
                 <WithdrawSection
                   tokenSymbol={tokenSymbol}
+                  appId={appId}
                   tokens={tokens}
                   isProcessing={isWithdrawProcessing}
                   onWithdraw={onWithdraw}

@@ -9,7 +9,8 @@ import {
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 
-import { useVaultAssets } from "../hooks/useVaultAssets";
+import { useAppAssets } from "../hooks/useAppAssets";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import { isPositiveNumber } from "../lib/utils";
 import type { WithdrawAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
@@ -19,6 +20,7 @@ import { TokenSelect } from "./TokenSelect";
 
 interface WithdrawSectionProps {
   tokenSymbol: string;
+  appId?: string;
   tokens?: TokenWithChains[];
   isProcessing: boolean;
   onWithdraw?: (action: WithdrawAction) => void;
@@ -26,6 +28,7 @@ interface WithdrawSectionProps {
 
 export function WithdrawSection({
   tokenSymbol,
+  appId,
   tokens,
   isProcessing,
   onWithdraw,
@@ -35,13 +38,19 @@ export function WithdrawSection({
 
   const providedTokens = tokens && tokens.length > 0 ? tokens : undefined;
 
+  const normalizedAppId = appId?.trim() ?? "";
+  const shouldFetchAppAssets = !providedTokens && normalizedAppId.length > 0;
+
   const {
     tokens: fetchedTokens,
-    isLoading: isLoadingTokens,
-    error: tokensError,
-  } = useVaultAssets("0xtestvault", {
-    enabled: !providedTokens,
+    isLoading: isLoadingAppTokens,
+    error: appTokensError,
+  } = useAppAssets(normalizedAppId, {
+    enabled: shouldFetchAppAssets,
   });
+
+  const isLoadingTokens = shouldFetchAppAssets ? isLoadingAppTokens : false;
+  const tokensError = shouldFetchAppAssets ? appTokensError : null;
 
   const availableTokens = useMemo(
     () => (providedTokens ? providedTokens : fetchedTokens),
@@ -124,6 +133,16 @@ export function WithdrawSection({
   }, [activeChains, selectedChainId]);
 
   const displayTokenLabel = activeToken?.label ?? tokenSymbol;
+  const balanceUnitLabel = activeChain?.tokenName ?? displayTokenLabel;
+
+  const {
+    formatted: walletBalanceFormatted,
+    normalized: walletBalance,
+    isLoading: isBalanceLoading,
+  } = useTokenBalance({
+    token: activeToken,
+    chain: activeChain,
+  });
 
   const buttonLabel = !isConnected
     ? "Connect Wallet"
@@ -139,6 +158,7 @@ export function WithdrawSection({
     isConnected &&
     (isProcessing ||
       isLoadingTokens ||
+      isBalanceLoading ||
       !amountIsValid ||
       !activeToken ||
       !activeChain);
@@ -186,11 +206,13 @@ export function WithdrawSection({
   );
 
   const amountId = useId();
-  const balanceAmount = activeToken?.balance ?? "0.00";
-  const balanceDisplay = `${balanceAmount} ${displayTokenLabel}`;
+  const balanceAmount = walletBalance ?? activeToken?.balance ?? "0";
+  const balanceDisplay = isBalanceLoading
+    ? "Loading…"
+    : `${walletBalanceFormatted ?? balanceAmount ?? "0"} ${balanceUnitLabel}`;
 
   const handleMaxClick = useCallback(() => {
-    if (balanceAmount) {
+    if (balanceAmount && Number(balanceAmount) > 0) {
       setAmount(balanceAmount);
     }
   }, [balanceAmount]);
@@ -204,6 +226,11 @@ export function WithdrawSection({
         disabled={isProcessing || tokenOptions.length === 0}
         isLoading={isLoadingTokens && !providedTokens}
       />
+      {!isLoadingTokens && tokenOptions.length === 0 ? (
+        <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
+          No tokens available for this app. Update supported tokens to enable withdrawals.
+        </p>
+      ) : null}
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
         {tokensError ? (
@@ -257,7 +284,7 @@ export function WithdrawSection({
       <div className="mb-[16px] flex h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
         <div className="flex items-center justify-between">
           <span className="text-[#707070]">Withdrawable amount</span>
-          <span>{`0.00 ${displayTokenLabel}`}</span>
+          <span>{balanceDisplay}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-[#707070]">Transaction fee</span>

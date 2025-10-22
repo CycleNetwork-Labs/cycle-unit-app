@@ -16,6 +16,12 @@ vi.mock("wagmi", async (importOriginal) => {
       status: "disconnected" as const,
       isConnected: false,
     }),
+    useBalance: vi.fn(() => ({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+    })),
   };
 });
 

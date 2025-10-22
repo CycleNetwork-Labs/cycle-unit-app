@@ -12,3 +12,5 @@ export {
   HttpError,
 } from "./lib/http";
 export { resolveAvailableWagmiChains } from "./lib/chains";
+export { useAppAssets } from "./hooks/useAppAssets";
+export { useTokenBalance } from "./hooks/useTokenBalance";

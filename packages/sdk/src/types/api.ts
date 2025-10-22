@@ -1,8 +1,13 @@
 export interface VaultAssetChainDto {
   chain_id?: string | number;
   chain_name?: string;
+  network_id?: string | number;
   chain_slug?: string;
   chain_symbol?: string;
+  token_name?: string;
+  token_symbol?: string;
+  contract_address?: string;
+  token_decimals?: number | string;
   display_name?: string;
   name?: string;
   slug?: string;
@@ -49,6 +54,10 @@ export interface VaultAssetDto {
   token_balance?: number | string;
   display_balance?: number | string;
   chain_list?: VaultAssetChainDto[];
+  contract_address?: string;
+  decimals?: number | string;
+  token_decimals?: number | string;
+  asset_decimals?: number | string;
 }
 
 export type VaultAssetsEnvelope =

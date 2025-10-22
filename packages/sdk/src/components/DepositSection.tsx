@@ -10,7 +10,8 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 
 import infoIcon from "../img/info.svg";
-import { useVaultAssets } from "../hooks/useVaultAssets";
+import { useAppAssets } from "../hooks/useAppAssets";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import { isPositiveNumber } from "../lib/utils";
 import type { DepositAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
@@ -20,6 +21,7 @@ import { TokenSelect } from "./TokenSelect";
 
 interface DepositSectionProps {
   tokenSymbol: string;
+  appId?: string;
   tokens?: TokenWithChains[];
   isProcessing: boolean;
   onDeposit?: (action: DepositAction) => void;
@@ -27,6 +29,7 @@ interface DepositSectionProps {
 
 export function DepositSection({
   tokenSymbol,
+  appId,
   tokens,
   isProcessing,
   onDeposit,
@@ -36,13 +39,19 @@ export function DepositSection({
 
   const providedTokens = tokens && tokens.length > 0 ? tokens : undefined;
 
+  const normalizedAppId = appId?.trim() ?? "";
+  const shouldFetchAppAssets = !providedTokens && normalizedAppId.length > 0;
+
   const {
     tokens: fetchedTokens,
-    isLoading: isLoadingTokens,
-    error: tokensError,
-  } = useVaultAssets("0xtestvault", {
-    enabled: !providedTokens,
+    isLoading: isLoadingAppTokens,
+    error: appTokensError,
+  } = useAppAssets(normalizedAppId, {
+    enabled: shouldFetchAppAssets,
   });
+
+  const isLoadingTokens = shouldFetchAppAssets ? isLoadingAppTokens : false;
+  const tokensError = shouldFetchAppAssets ? appTokensError : null;
 
   const availableTokens = useMemo(
     () => (providedTokens ? providedTokens : fetchedTokens),
@@ -125,6 +134,16 @@ export function DepositSection({
   }, [activeChains, selectedChainId]);
 
   const displayTokenLabel = activeToken?.label ?? tokenSymbol;
+  const balanceUnitLabel = activeChain?.tokenName ?? displayTokenLabel;
+
+  const {
+    formatted: walletBalanceFormatted,
+    normalized: walletBalance,
+    isLoading: isBalanceLoading,
+  } = useTokenBalance({
+    token: activeToken,
+    chain: activeChain,
+  });
 
   const buttonLabel = !isConnected
     ? "Connect Wallet"
@@ -140,6 +159,7 @@ export function DepositSection({
     isConnected &&
     (isProcessing ||
       isLoadingTokens ||
+      isBalanceLoading ||
       !amountIsValid ||
       !activeToken ||
       !activeChain);
@@ -187,11 +207,13 @@ export function DepositSection({
   );
 
   const amountId = useId();
-  const balanceAmount = activeToken?.balance ?? "0.00";
-  const balanceDisplay = `${balanceAmount} ${displayTokenLabel}`;
+  const balanceAmount = walletBalance ?? activeToken?.balance ?? "0";
+  const balanceDisplay = isBalanceLoading
+    ? "Loading…"
+    : `${walletBalanceFormatted ?? balanceAmount ?? "0"} ${balanceUnitLabel}`;
 
   const handleMaxClick = useCallback(() => {
-    if (balanceAmount) {
+    if (balanceAmount && Number(balanceAmount) > 0) {
       setAmount(balanceAmount);
     }
   }, [balanceAmount]);
@@ -205,6 +227,11 @@ export function DepositSection({
         disabled={isProcessing || tokenOptions.length === 0}
         isLoading={isLoadingTokens && !providedTokens}
       />
+      {!isLoadingTokens && tokenOptions.length === 0 ? (
+        <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
+          No tokens available for this app. Update supported tokens to enable deposits.
+        </p>
+      ) : null}
 
       <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mb-4 mt-[16px]">
         {tokensError ? (
@@ -263,7 +290,7 @@ export function DepositSection({
             className="h-4 w-4 flex-shrink-0 md:h-5 md:w-5"
           />
           <span className="bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent">
-            Estimated deposit time for Base is 1~3 minutes
+            Estimated deposit time for {activeChain?.name ?? "this chain"} is 1~3 minutes
           </span>
         </div>
       </div>

@@ -4,6 +4,10 @@ export interface SupportedChain {
    */
   id: string
   /**
+   * Numeric EVM chain id, when available.
+   */
+  chainId?: number
+  /**
    * Human-readable chain name.
    */
   name: string
@@ -15,6 +19,22 @@ export interface SupportedChain {
    * Optional icon for display alongside the chain name.
    */
   icon?: string
+  /**
+   * Optional token presentation name for this chain.
+   */
+  tokenName?: string
+  /**
+   * Optional token symbol for this chain.
+   */
+  tokenSymbol?: string
+  /**
+   * Chain-specific contract address (if the token differs per chain).
+   */
+  contractAddress?: `0x${string}`
+  /**
+   * Decimals for the token on this chain.
+   */
+  decimals?: number
 }
 
 export interface TokenOption {
@@ -33,4 +53,12 @@ export interface TokenWithChains extends TokenOption {
    * Optional balance amount for display.
    */
   balance?: string
+  /**
+   * ERC-20 contract address when applicable.
+   */
+  address?: string
+  /**
+   * Token decimals.
+   */
+  decimals?: number
 }

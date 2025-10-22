@@ -49,16 +49,25 @@ const DEMO_TOKENS: TokenWithChains[] = [
   },
 ];
 
-export function AppSdkPreview() {
+interface AppSdkPreviewProps {
+  appId?: string;
+  refreshKey?: string;
+}
+
+export function AppSdkPreview({ appId, refreshKey }: AppSdkPreviewProps) {
   const walletConnectProjectId = useWalletConnectProjectId();
+  const normalizedAppId = appId?.trim() ?? "";
+  const shouldUseDemoTokens = normalizedAppId.length === 0;
+  const previewKey = `${normalizedAppId || "demo"}-${refreshKey ?? "0"}`;
 
   return (
-    <div className="flex flex-col items-center">
+    <div key={previewKey} className="flex flex-col items-center">
       <Deposit
         className="mx-auto w-full"
         rainbowKitAppName="Cycle Admin"
         walletConnectProjectId={walletConnectProjectId}
-        tokens={DEMO_TOKENS}
+        appId={shouldUseDemoTokens ? undefined : normalizedAppId}
+        tokens={shouldUseDemoTokens ? DEMO_TOKENS : undefined}
         tokenSymbol="ETH"
       />
     </div>

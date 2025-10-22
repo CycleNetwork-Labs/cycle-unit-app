@@ -39,6 +39,7 @@ export function TokenSelect({
   );
 
   const showLoadingPlaceholder = isLoading && tokens.length === 0;
+  const hasTokens = tokens.length > 0;
 
   const handleChange = useCallback(
     (nextValue: string) => {
@@ -64,6 +65,7 @@ export function TokenSelect({
             token={selectedToken}
             placeholder={placeholder}
             isLoading={showLoadingPlaceholder}
+            hasTokens={hasTokens}
           />
         </SelectValue>
 
@@ -77,20 +79,26 @@ export function TokenSelect({
         </div>
       </SelectTrigger>
       <SelectContent className="border-[#707070] bg-[#1c1c1c] text-white">
-        {tokens.map((token) => (
-          <SelectItem
-            key={token.value}
-            value={token.value}
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-white hover:bg-white/10 focus:bg-white/10 data-[state=checked]:bg-white/10 [&:not(:last-child)]:mb-1"
-          >
-            <span className="flex items-center gap-2">
-              <TokenAvatar icon={token.icon} label={token.label} />
-              <span className="text-[14px] font-extrabold leading-[18px] text-white">
-                {token.label}
+        {hasTokens ? (
+          tokens.map((token) => (
+            <SelectItem
+              key={token.value}
+              value={token.value}
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-white hover:bg-white/10 focus:bg-white/10 data-[state=checked]:bg-white/10 [&:not(:last-child)]:mb-1"
+            >
+              <span className="flex items-center gap-2">
+                <TokenAvatar icon={token.icon} label={token.label} />
+                <span className="text-[14px] font-extrabold leading-[18px] text-white">
+                  {token.label}
+                </span>
               </span>
-            </span>
-          </SelectItem>
-        ))}
+            </SelectItem>
+          ))
+        ) : (
+          <div className="px-3 py-2 text-sm text-[#8C8C8C]">
+            No tokens available.
+          </div>
+        )}
       </SelectContent>
     </Select>
   );
@@ -100,16 +108,21 @@ interface TokenTriggerDisplayProps {
   token: TokenOption | undefined;
   placeholder: string;
   isLoading: boolean;
+  hasTokens: boolean;
 }
 
 const TokenTriggerDisplay = forwardRef<
   HTMLSpanElement,
   TokenTriggerDisplayProps
->(({ token, placeholder, isLoading }, ref) => {
+>(({ token, placeholder, isLoading, hasTokens }, ref) => {
   if (!token) {
     return (
       <span ref={ref} className="text-sm font-medium text-[#707070]">
-        {isLoading ? "Loading tokens…" : placeholder}
+        {isLoading
+          ? "Loading tokens…"
+          : hasTokens
+          ? placeholder
+          : "No tokens available"}
       </span>
     );
   }
