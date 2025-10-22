@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useMemo } from "react";
 
 import { useControllableState } from "../hooks/useControllableState";
+import { useCachedImage } from "../hooks/useCachedImage";
 import chevronIcon from "../img/chevron.svg";
 import { cn } from "../lib/utils";
 import { LoadingSpinner } from "../ui/loading-spinner";
@@ -145,11 +146,15 @@ interface TokenAvatarProps {
 }
 
 function TokenAvatar({ icon, label }: TokenAvatarProps) {
-  if (icon && icon.trim().length > 0) {
+  const trimmed = icon?.trim() ?? "";
+  const { cachedSrc } = useCachedImage(trimmed || undefined);
+
+  if (cachedSrc) {
     return (
       <img
-        src={icon}
+        src={cachedSrc}
         alt={label}
+        loading="lazy"
         className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
       />
     );

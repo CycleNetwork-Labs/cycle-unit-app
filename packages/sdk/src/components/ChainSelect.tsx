@@ -3,6 +3,7 @@ import { forwardRef, useCallback, useMemo } from "react";
 import { useControllableState } from "../hooks/useControllableState";
 import chevronWhiteIcon from "../img/chevron-white.svg";
 import { cn } from "../lib/utils";
+import { useCachedImage } from "../hooks/useCachedImage";
 import { LoadingSpinner } from "../ui/loading-spinner";
 import {
   Select,
@@ -128,11 +129,15 @@ const ChainTriggerDisplay = forwardRef<
 ChainTriggerDisplay.displayName = "ChainTriggerDisplay";
 
 function ChainAvatar({ chain }: { chain: SupportedChain }) {
-  if (chain.icon && chain.icon.trim().length > 0) {
+  const iconSrc = chain.icon?.trim() ?? "";
+  const { cachedSrc } = useCachedImage(iconSrc || undefined);
+
+  if (cachedSrc) {
     return (
       <img
-        src={chain.icon}
+        src={cachedSrc}
         alt={chain.name}
+        loading="lazy"
         className="h-8 w-8 flex-shrink-0 rounded-full object-contain"
       />
     );
