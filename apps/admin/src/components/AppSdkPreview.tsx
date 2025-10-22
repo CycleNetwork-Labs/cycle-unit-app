@@ -67,6 +67,8 @@ export function AppSdkPreview({ appId, refreshKey }: AppSdkPreviewProps) {
         rainbowKitAppName="Cycle Admin"
         walletConnectProjectId={walletConnectProjectId}
         appId={shouldUseDemoTokens ? undefined : normalizedAppId}
+        vaultChainId={11155111}
+        vaultContract="0xB31D0B318e88cE2E1664c9522Ed9b09705200D7F"
         tokens={shouldUseDemoTokens ? DEMO_TOKENS : undefined}
         tokenSymbol="ETH"
       />

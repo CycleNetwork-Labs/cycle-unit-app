@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -139,10 +140,23 @@ export function WithdrawSection({
     formatted: walletBalanceFormatted,
     normalized: walletBalance,
     isLoading: isBalanceLoading,
+    refetch: balanceRefetch,
   } = useTokenBalance({
     token: activeToken,
     chain: activeChain,
   });
+
+  const balanceRefetchRef = useRef(balanceRefetch);
+  useEffect(() => {
+    balanceRefetchRef.current = balanceRefetch;
+  }, [balanceRefetch]);
+
+  useEffect(() => {
+    setAmount("");
+    if (activeChain?.id) {
+      void balanceRefetchRef.current?.();
+    }
+  }, [activeChain?.id, activeToken?.value]);
 
   const buttonLabel = !isConnected
     ? "Connect Wallet"
@@ -163,19 +177,6 @@ export function WithdrawSection({
       !activeToken ||
       !activeChain);
 
-  const usdEstimate = useMemo(() => {
-    const price = activeToken?.usdPrice;
-    const numericAmount = Number(amount);
-    if (!price || Number.isNaN(numericAmount) || numericAmount <= 0) {
-      return "~$0.00";
-    }
-    const formatted = (numericAmount * price).toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    return `~$${formatted}`;
-  }, [activeToken?.usdPrice, amount]);
-
   const handleSubmit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -191,6 +192,7 @@ export function WithdrawSection({
         token: activeToken,
         chain: activeChain,
       });
+      void balanceRefetchRef.current?.();
       setAmount("");
     },
     [
@@ -207,9 +209,7 @@ export function WithdrawSection({
 
   const amountId = useId();
   const balanceAmount = walletBalance ?? activeToken?.balance ?? "0";
-  const balanceDisplay = isBalanceLoading
-    ? "Loading…"
-    : `${walletBalanceFormatted ?? balanceAmount ?? "0"} ${balanceUnitLabel}`;
+  const balanceDisplay = walletBalanceFormatted ?? balanceAmount ?? "0";
 
   const handleMaxClick = useCallback(() => {
     if (balanceAmount && Number(balanceAmount) > 0) {
@@ -252,9 +252,9 @@ export function WithdrawSection({
               aria-label={`${displayTokenLabel} amount`}
               className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
             />
-            <span className="text-[14px] font-semibold text-[#8C8C8C]">
+            {/* <span className="text-[14px] font-semibold text-[#8C8C8C]">
               {usdEstimate}
-            </span>
+            </span> */}
           </div>
           {activeChains.length > 0 ? (
             <ChainSelect
@@ -269,7 +269,16 @@ export function WithdrawSection({
         <div className="mt-3 flex items-center justify-between text-[12px] font-semibold text-white">
           <span>Balance:</span>
           <div className="flex items-center gap-2">
-            <span>{balanceDisplay}</span>
+            {isBalanceLoading ? (
+              <span
+                aria-label="Loading balance"
+                className="flex h-4 w-4 items-center justify-center"
+              >
+                <span className="h-full w-full animate-spin rounded-full border-2 border-white/40 border-t-transparent" />
+              </span>
+            ) : (
+              <span>{`${balanceDisplay} ${balanceUnitLabel}`}</span>
+            )}
             <button
               type="button"
               className="text-[12px] font-semibold bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent"

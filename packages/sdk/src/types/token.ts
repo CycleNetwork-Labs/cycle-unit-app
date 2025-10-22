@@ -1,3 +1,5 @@
+import type { Address } from "viem";
+
 export interface SupportedChain {
   /**
    * Unique identifier used for routing or integrations (e.g. chain slug).
@@ -39,6 +41,14 @@ export interface SupportedChain {
    * Token identifier used by bridge contracts when available.
    */
   tokenId?: number
+  /**
+   * Network identifier used by bridge contracts.
+   */
+  networkId?: number
+  /**
+   * Bridge contract (CycleAsset) address for cross-chain deposits.
+   */
+  bridgeContract?: Address
 }
 
 export interface TokenOption {

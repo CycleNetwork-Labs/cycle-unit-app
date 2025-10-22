@@ -11,6 +11,7 @@ export interface VaultAssetChainDto {
   display_name?: string;
   name?: string;
   slug?: string;
+  bridge_contract?: string;
   icon?: string;
   icon_url?: string;
   logo?: string;

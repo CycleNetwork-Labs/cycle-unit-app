@@ -15,11 +15,7 @@ import {
   FALLBACK_WAGMI_CHAINS,
   createDefaultWagmiConfig,
 } from "../integrations/wagmi/config";
-import {
-  DEFAULT_CHAIN_CONTRACTS,
-  DEFAULT_PRIMARY_CHAIN_ID,
-  type ChainContractsConfig,
-} from "../constants/contracts";
+import { DEFAULT_PRIMARY_CHAIN_ID, type ChainContractsConfig } from "../constants/contracts";
 import { resolveAvailableWagmiChains } from "../lib/chains";
 import { cn } from "../lib/utils";
 import type {
@@ -34,7 +30,8 @@ export function TransactionLayout({
   defaultTab = "deposit",
   availableTabs,
   appId,
-  primaryChainId: primaryChainIdProp,
+  vaultChainId: vaultChainIdProp,
+  vaultContract,
   contractConfig,
   tokenSymbol = "ETH",
   tokens,
@@ -60,14 +57,16 @@ export function TransactionLayout({
   >(FALLBACK_WAGMI_CHAINS);
   const [hasResolvedChains, setHasResolvedChains] = useState(false);
 
-  const primaryChainId = primaryChainIdProp ?? DEFAULT_PRIMARY_CHAIN_ID;
-  const mergedContractConfig = useMemo<Record<number, ChainContractsConfig>>(
-    () => ({
-      ...DEFAULT_CHAIN_CONTRACTS,
-      ...(contractConfig ?? {}),
-    }),
-    [contractConfig]
-  );
+  const resolvedVaultChainId = vaultChainIdProp ?? DEFAULT_PRIMARY_CHAIN_ID;
+  const resolvedVaultContract = useMemo(() => {
+    if (vaultContract) {
+      return vaultContract;
+    }
+    if (!contractConfig) {
+      return undefined;
+    }
+    return contractConfig[resolvedVaultChainId]?.vault;
+  }, [contractConfig, resolvedVaultChainId, vaultContract]);
 
   useEffect(() => {
     if (wagmiConfig || hasResolvedChains) {
@@ -130,8 +129,9 @@ export function TransactionLayout({
             defaultTab={defaultTab}
             availableTabs={availableTabs}
             appId={appId}
-            primaryChainId={primaryChainId}
-            contractConfig={mergedContractConfig}
+            vaultChainId={resolvedVaultChainId}
+            vaultContract={resolvedVaultContract}
+            contractConfig={contractConfig}
             tokenSymbol={tokenSymbol}
             tokens={tokens}
             onDeposit={onDeposit}
@@ -153,7 +153,8 @@ interface TransactionLayoutInnerProps
     | "defaultTab"
     | "availableTabs"
     | "appId"
-    | "primaryChainId"
+    | "vaultChainId"
+    | "vaultContract"
     | "contractConfig"
     | "tokenSymbol"
     | "tokens"
@@ -169,7 +170,8 @@ function TransactionLayoutInner({
   defaultTab = "deposit",
   availableTabs,
   appId,
-  primaryChainId,
+  vaultChainId,
+  vaultContract,
   contractConfig,
   tokenSymbol = "ETH",
   tokens,
@@ -273,15 +275,16 @@ function TransactionLayoutInner({
 
             <div className="mt-6">
               {activeTab === "deposit" && tabs.includes("deposit") ? (
-              <DepositSection
-                tokenSymbol={tokenSymbol}
-                appId={appId}
-                primaryChainId={primaryChainId}
-                contractConfig={contractConfig}
-                tokens={tokens}
-                isProcessing={isDepositProcessing}
-                onDeposit={onDeposit}
-              />
+                <DepositSection
+                  tokenSymbol={tokenSymbol}
+                  appId={appId}
+                  vaultChainId={vaultChainId}
+                  vaultContract={vaultContract}
+                  contractConfig={contractConfig}
+                  tokens={tokens}
+                  isProcessing={isDepositProcessing}
+                  onDeposit={onDeposit}
+                />
               ) : null}
               {activeTab === "withdraw" && tabs.includes("withdraw") ? (
                 <WithdrawSection

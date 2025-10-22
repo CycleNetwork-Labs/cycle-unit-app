@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   encodeFunctionData,
   parseUnits,
@@ -12,13 +12,13 @@ import {
   useAccount,
   useSwitchChain,
   useWalletClient,
+  useWaitForTransactionReceipt,
 } from "wagmi";
 
+import { DEFAULT_PRIMARY_CHAIN_ID } from "../constants/contracts";
 import type { ChainContractsConfig } from "../constants/contracts";
-import {
-  DEFAULT_CHAIN_CONTRACTS,
-  DEFAULT_PRIMARY_CHAIN_ID,
-} from "../constants/contracts";
+import { fetchCommonChains } from "../lib/api";
+import type { CommonChainDto } from "../types/api";
 import { ZERO_ADDRESS } from "../lib/constants";
 import { cycleAssetAbi, estimateBridgeAbi, erc20Abi, vaultAbi } from "../integrations/wagmi/abi";
 import type { DepositAction } from "../types/transaction";
@@ -27,8 +27,9 @@ import type { SupportedChain, TokenWithChains } from "../types/token";
 const UNKNOWN_ERROR_MESSAGE = "Transaction failed. Please try again.";
 
 interface DepositExecutorOptions {
-  primaryChainId?: number;
-  contracts?: Record<number, ChainContractsConfig>;
+  vaultChainId?: number;
+  vaultAddress?: string;
+  contractMap?: Record<number, ChainContractsConfig>;
   onComplete?: (action: DepositAction) => void;
 }
 
@@ -58,15 +59,76 @@ type WriteContractRequest = {
 export function useDepositExecutor(
   options: DepositExecutorOptions = {}
 ): DepositExecutorResult {
-  const primaryChainId = options.primaryChainId ?? DEFAULT_PRIMARY_CHAIN_ID;
-  const contracts = useMemo(
-    () => ({ ...DEFAULT_CHAIN_CONTRACTS, ...options.contracts }),
-    [options.contracts]
-  );
+  const vaultChainId = options.vaultChainId ?? DEFAULT_PRIMARY_CHAIN_ID;
+  const contractOverrides = options.contractMap;
+  const vaultAddressOverride = options.vaultAddress;
+  const onComplete = options.onComplete;
 
   const { address } = useAccount();
   const { switchChainAsync } = useSwitchChain();
   const walletClientQuery = useWalletClient();
+
+  const [pendingHash, setPendingHash] = useState<Hex | null>(null);
+  const pendingResolverRef = useRef<{
+    resolve: () => void;
+    reject: (error: Error) => void;
+  } | null>(null);
+
+  const waitForReceiptQuery = useWaitForTransactionReceipt({
+    hash: pendingHash ?? undefined,
+    query: {
+      enabled: Boolean(pendingHash),
+      refetchInterval: 1_000,
+    },
+  });
+
+  const waitForTransactionCompletion = useCallback(
+    (hash: Hex) =>
+      new Promise<void>((resolve, reject) => {
+        pendingResolverRef.current = { resolve, reject };
+        setPendingHash(hash);
+      }),
+    []
+  );
+
+  useEffect(() => {
+    if (!pendingHash || !pendingResolverRef.current) {
+      return;
+    }
+
+    if (waitForReceiptQuery.isError) {
+      const error =
+        (waitForReceiptQuery.error as Error | undefined) ??
+        new Error("Transaction failed.");
+      pendingResolverRef.current.reject(error);
+      pendingResolverRef.current = null;
+      setPendingHash(null);
+      return;
+    }
+
+    if (waitForReceiptQuery.isSuccess) {
+      pendingResolverRef.current.resolve();
+      pendingResolverRef.current = null;
+      setPendingHash(null);
+    }
+  }, [
+    pendingHash,
+    waitForReceiptQuery.isError,
+    waitForReceiptQuery.isSuccess,
+    waitForReceiptQuery.error,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingResolverRef.current) {
+        pendingResolverRef.current.reject(
+          new Error("Transaction listener unmounted.")
+        );
+        pendingResolverRef.current = null;
+      }
+      setPendingHash(null);
+    };
+  }, []);
 
   const [isExecuting, setIsExecuting] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -104,24 +166,41 @@ export function useDepositExecutor(
         const activeClient = workingClient;
         const defaultAccount = activeClient.account ?? address ?? null;
         const extendedClient = activeClient.extend(publicActions);
-        const writeAndWait = async (request: WriteContractRequest) => {
+        const sendTransaction = async (
+          request: WriteContractRequest,
+          options?: { trackReceipt?: boolean }
+        ) => {
           const hash = await activeClient.writeContract({
             ...request,
             chain: activeClient.chain ?? null,
             account: request.account ?? defaultAccount ?? undefined,
           } as WriteContractParams);
-          await extendedClient.waitForTransactionReceipt({ hash });
+          const shouldTrack = options?.trackReceipt ?? false;
+          if (shouldTrack) {
+            await waitForTransactionCompletion(hash);
+          } else {
+            await extendedClient.waitForTransactionReceipt({ hash });
+          }
+          return hash;
         };
+        const readContract = <TResult,>(request: {
+          address: Address;
+          abi: unknown;
+          functionName: string;
+          args?: readonly unknown[];
+        }) => extendedClient.readContract<TResult>(request);
 
         const decimals = chain.decimals ?? token.decimals ?? 18;
         const parsedAmount = parseUnits(amount, decimals);
-        const isPrimaryChain = sourceChainId === primaryChainId;
+        const isPrimaryChain = sourceChainId === vaultChainId;
 
-        const sourceContracts = contracts[sourceChainId] ?? {};
-        const primaryContracts = contracts[primaryChainId] ?? {};
-
-        if (!primaryContracts.vault) {
-          throw new Error("Primary chain vault contract is not configured.");
+        const fallbackContracts =
+          contractOverrides ?? ({} as Record<number, ChainContractsConfig>);
+        const vaultAddress =
+          normalizeAddressValue(vaultAddressOverride) ??
+          normalizeAddressValue(fallbackContracts[vaultChainId]?.vault);
+        if (!vaultAddress) {
+          throw new Error("Vault contract is not configured.");
         }
 
         const tokenAddress = resolveTokenAddress(chain, token);
@@ -129,15 +208,17 @@ export function useDepositExecutor(
 
         if (isPrimaryChain) {
           await ensureApprovalIfNeeded({
-            writeAndWait,
+            sendTransaction,
+            readContract,
+            owner: defaultAccount ?? address ?? null,
             tokenAddress,
-            spender: primaryContracts.vault,
+            spender: vaultAddress,
             amount: parsedAmount,
             isNativeToken,
           });
 
           const depositRequest: WriteContractRequest = {
-            address: primaryContracts.vault,
+            address: vaultAddress,
             abi: vaultAbi,
             functionName: "deposit",
             args: [address, tokenAddress ?? ZERO_ADDRESS, parsedAmount],
@@ -149,32 +230,40 @@ export function useDepositExecutor(
           console.info("Executing vault deposit", {
             contract: depositRequest.address,
             args: depositRequest.args,
-            value: isNativeToken ? parsedAmount.toString() : "0",
+            value: (depositRequest.value ?? 0n).toString(),
           });
 
-          await writeAndWait(depositRequest);
+          await sendTransaction(depositRequest, { trackReceipt: true });
         } else {
-          if (!sourceContracts.cycleAsset) {
+          const sourceFallback = fallbackContracts[sourceChainId];
+          const destinationFallback = fallbackContracts[vaultChainId];
+          const bridgeContract = resolveBridgeContract({
+            chain,
+            fallback: sourceFallback,
+          });
+          if (!bridgeContract) {
             throw new Error(
               "CycleAsset contract is not configured for the selected source chain."
             );
           }
 
-          const destinationNetwork =
-            sourceContracts.destinationNetwork ?? primaryChainId;
-          const destinationNetworkId = Number(destinationNetwork);
-          if (!Number.isFinite(destinationNetworkId)) {
-            throw new Error("Invalid destination network identifier.");
+          const destinationNetworkId =
+            (await resolveVaultNetworkIdFromCommonChains(vaultChainId)) ??
+            resolveDestinationNetworkId({
+              chain,
+              sourceFallback,
+              destinationFallback,
+            });
+          if (destinationNetworkId === undefined) {
+            throw new Error(
+              "Destination network id is not configured for the selected source chain."
+            );
           }
-          const destinationContracts = contracts[destinationNetwork] ?? contracts[primaryChainId] ?? {};
-          const destinationVault = destinationContracts.vault ?? primaryContracts.vault;
 
-          if (!destinationVault) {
-            throw new Error("Destination vault contract is not configured.");
-          }
+          const destinationVault = vaultAddress;
 
           const baseChainToken = token.chains.find(
-            (entry) => entry.chainId === primaryChainId
+            (entry) => entry.chainId === vaultChainId
           );
           const baseTokenAddress =
             resolveTokenAddress(baseChainToken, token) ?? ZERO_ADDRESS;
@@ -182,9 +271,11 @@ export function useDepositExecutor(
           const tokenId = resolveTokenId(chain, token);
 
           await ensureApprovalIfNeeded({
-            writeAndWait,
+            sendTransaction,
+            readContract,
+            owner: defaultAccount ?? address ?? null,
             tokenAddress,
-            spender: sourceContracts.cycleAsset,
+            spender: bridgeContract,
             amount: parsedAmount,
             isNativeToken,
           });
@@ -197,18 +288,18 @@ export function useDepositExecutor(
 
           const { feeAmount, estimationLogs } = await estimateBridgeFee({
             client: activeClient,
-            cycleAsset: sourceContracts.cycleAsset,
+            cycleAsset: bridgeContract,
             destinationNetworkId,
             callData,
           });
 
           const bridgeRequest: WriteContractRequest = {
-            address: sourceContracts.cycleAsset,
+            address: bridgeContract,
             abi: cycleAssetAbi,
             functionName: "bridgeToken",
             args: [
               destinationNetworkId,
-              address,
+              destinationVault,
               tokenId,
               parsedAmount,
               callData,
@@ -217,21 +308,21 @@ export function useDepositExecutor(
           };
           if (isNativeToken) {
             bridgeRequest.value = parsedAmount + feeAmount;
-          } else {
+          } else if (feeAmount > 0n) {
             bridgeRequest.value = feeAmount;
           }
 
           console.info("Executing bridgeToken", {
             contract: bridgeRequest.address,
             args: bridgeRequest.args,
-            value: isNativeToken ? parsedAmount.toString() : "0",
+            value: (bridgeRequest.value ?? 0n).toString(),
             estimationLogs,
           });
 
-          await writeAndWait(bridgeRequest);
+          await sendTransaction(bridgeRequest, { trackReceipt: true });
         }
 
-        options.onComplete?.({
+        onComplete?.({
           amount,
           token,
           chain,
@@ -248,11 +339,13 @@ export function useDepositExecutor(
     },
     [
       address,
-      contracts,
-      options,
-      primaryChainId,
+      contractOverrides,
+      vaultAddressOverride,
+      onComplete,
+      vaultChainId,
       switchChainAsync,
       walletClientQuery,
+      waitForTransactionCompletion,
     ]
   );
 
@@ -307,23 +400,65 @@ function parseIntSafe(value: string | number | undefined): number | null {
 }
 
 async function ensureApprovalIfNeeded(params: {
-  writeAndWait: (request: WriteContractRequest) => Promise<void>;
+  sendTransaction: (
+    request: WriteContractRequest,
+    options?: { trackReceipt?: boolean }
+  ) => Promise<unknown>;
+  readContract: <TResult>(
+    request: {
+      address: Address;
+      abi: unknown;
+      functionName: string;
+      args?: readonly unknown[];
+    }
+  ) => Promise<TResult>;
+  owner: Address | string | null;
   tokenAddress?: Address;
   spender?: Address;
   amount: bigint;
   isNativeToken: boolean;
 }) {
-  const { writeAndWait, tokenAddress, spender, amount, isNativeToken } = params;
+  const {
+    sendTransaction,
+    readContract,
+    owner,
+    tokenAddress,
+    spender,
+    amount,
+    isNativeToken,
+  } = params;
   if (isNativeToken || !tokenAddress || !spender) {
     return;
   }
 
-  await writeAndWait({
-    address: tokenAddress,
-    abi: erc20Abi,
-    functionName: "approve",
-    args: [spender, amount],
-  });
+  const ownerAddress = normalizeAddressValue(owner);
+  if (!ownerAddress) {
+    return;
+  }
+
+  try {
+    const allowance = (await readContract<bigint>({
+      address: tokenAddress,
+      abi: erc20Abi,
+      functionName: "allowance",
+      args: [ownerAddress, spender],
+    })) as bigint;
+    if (allowance >= amount) {
+      return;
+    }
+  } catch (error) {
+    console.warn("Failed to read token allowance", error);
+  }
+
+  await sendTransaction(
+    {
+      address: tokenAddress,
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [spender, amount],
+    },
+    { trackReceipt: false }
+  );
 }
 
 async function estimateBridgeFee(params: {
@@ -369,4 +504,132 @@ async function estimateBridgeFee(params: {
       },
     };
   }
+}
+
+function normalizeAddressValue(value?: string | Address): Address | undefined {
+  if (!value) {
+    return undefined;
+  }
+  if (typeof value === "string") {
+    return isAddress(value) ? (value as Address) : undefined;
+  }
+  return value;
+}
+
+function resolveBridgeContract(params: {
+  chain: SupportedChain;
+  fallback?: ChainContractsConfig;
+}): Address | undefined {
+  const { chain, fallback } = params;
+  return (
+    normalizeAddressValue(chain.bridgeContract) ??
+    normalizeAddressValue(fallback?.bridgeContract) ??
+    normalizeAddressValue(fallback?.cycleAsset)
+  );
+}
+
+function resolveDestinationNetworkId(params: {
+  chain: SupportedChain;
+  sourceFallback?: ChainContractsConfig;
+  destinationFallback?: ChainContractsConfig;
+}): number | undefined {
+  const { chain, sourceFallback, destinationFallback } = params;
+  const candidates: Array<number | undefined> = [
+    chain.networkId,
+    sourceFallback?.networkId,
+    sourceFallback?.destinationNetwork,
+    destinationFallback?.networkId,
+    destinationFallback?.destinationNetwork,
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate === undefined) {
+      continue;
+    }
+    if (typeof candidate === "number" && Number.isFinite(candidate)) {
+      return Math.trunc(candidate);
+    }
+  }
+  return undefined;
+}
+
+let cachedChainNetworks: Map<number, number> | null = null;
+let chainNetworksPromise: Promise<Map<number, number>> | null = null;
+
+async function resolveVaultNetworkIdFromCommonChains(
+  chainId: number
+): Promise<number | undefined> {
+  if (!Number.isFinite(chainId)) {
+    return undefined;
+  }
+
+  try {
+    const map = await ensureChainNetworkMap();
+    return map.get(Math.trunc(chainId));
+  } catch (error) {
+    console.warn("Failed to resolve vault network id from common chains", error);
+    return undefined;
+  }
+}
+
+async function ensureChainNetworkMap(): Promise<Map<number, number>> {
+  if (cachedChainNetworks) {
+    return cachedChainNetworks;
+  }
+
+  if (!chainNetworksPromise) {
+    chainNetworksPromise = fetchCommonChains().then((chains) =>
+      buildChainNetworkMap(chains)
+    );
+  }
+
+  try {
+    const map = await chainNetworksPromise;
+    cachedChainNetworks = map;
+    return map;
+  } finally {
+    chainNetworksPromise = null;
+  }
+}
+
+function buildChainNetworkMap(chains: CommonChainDto[]): Map<number, number> {
+  const map = new Map<number, number>();
+  for (const chain of chains) {
+    const chainId = parseChainIdentifier(chain.chain_id);
+    const networkId = parseOptionalNumeric(chain.network_id);
+    if (chainId !== null && networkId !== undefined) {
+      map.set(chainId, networkId);
+    }
+  }
+  return map;
+}
+
+function parseChainIdentifier(
+  value: CommonChainDto["chain_id"]
+): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.trunc(value);
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number.parseInt(value.trim(), 10);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+function parseOptionalNumeric(
+  value: CommonChainDto["network_id"]
+): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.trunc(value);
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number.parseInt(value.trim(), 10);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return undefined;
 }

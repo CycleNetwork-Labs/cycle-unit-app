@@ -292,6 +292,10 @@ function mapChainDto(
   const chainContractAddress = resolveTokenAddress([
     chain.contract_address,
   ]);
+  const bridgeContract = resolveTokenAddress([
+    chain.bridge_contract,
+  ]);
+  const networkId = parseOptionalNumber(chain.network_id);
   const chainDecimals = parseOptionalNumber(
     chain.token_decimals ?? (chain as { decimals?: number | string }).decimals
   );
@@ -315,6 +319,8 @@ function mapChainDto(
     icon,
     chainId: numericChainId ?? undefined,
     contractAddress: chainContractAddress ?? undefined,
+    networkId: networkId ?? undefined,
+    bridgeContract: bridgeContract ?? undefined,
     decimals: chainDecimals ?? undefined,
     tokenName: tokenName ?? undefined,
     tokenSymbol: tokenSymbol ?? undefined,

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useAccount, useBalance } from "wagmi";
 import { formatUnits, isAddress, type Address } from "viem";
 
@@ -15,6 +15,7 @@ interface UseTokenBalanceResult {
   decimals: number | null;
   isLoading: boolean;
   error: Error | null;
+  refetch: () => Promise<void>;
 }
 
 export function useTokenBalance(
@@ -70,12 +71,23 @@ export function useTokenBalance(
     return "0";
   }, [balanceQuery.data, token?.balance, token?.decimals]);
 
+  const refetchBalance = balanceQuery.refetch;
+
+  const refetch = useCallback(async () => {
+    try {
+      await refetchBalance({ throwOnError: false });
+    } catch {
+      // Ignore refetch errors; UI will rely on next polling interval.
+    }
+  }, [refetchBalance]);
+
   return {
     formatted: normalized,
     normalized,
     decimals,
     isLoading: balanceQuery.isLoading || balanceQuery.isFetching,
     error: (balanceQuery.error as Error) ?? null,
+    refetch,
   };
 }
 

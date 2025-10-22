@@ -15,11 +15,15 @@ export interface TransactionLayoutProps {
    */
   appId?: string;
   /**
-   * Primary chain id considered the destination chain for deposits.
+   * Chain id whose Vault contract receives deposits.
    */
-  primaryChainId?: number;
+  vaultChainId?: number;
   /**
-   * Optional map of chain-specific contract overrides.
+   * Contract address used for same-chain vault deposits and bridge destination.
+   */
+  vaultContract?: string;
+  /**
+   * Optional map of chain-specific contract overrides (e.g. CycleAsset per source chain).
    */
   contractConfig?: Record<number, ChainContractsConfig>;
   tokens?: TokenWithChains[];
