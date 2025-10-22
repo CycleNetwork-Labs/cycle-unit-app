@@ -20,7 +20,7 @@ export interface DefaultWagmiConfigOptions {
   chains?: readonly [Chain, ...Chain[]];
 }
 
-const fallbackChains = [mainnet, sepolia] as const satisfies readonly [
+export const FALLBACK_WAGMI_CHAINS = [mainnet, sepolia] as const satisfies readonly [
   Chain,
   ...Chain[],
 ];
@@ -31,7 +31,7 @@ export function createDefaultWagmiConfig(
   const {
     walletConnectProjectId,
     appName = "Cycle UI",
-    chains = fallbackChains,
+    chains = FALLBACK_WAGMI_CHAINS,
   } = options;
 
   const transports = chains.reduce<Record<number, ReturnType<typeof http>>>(

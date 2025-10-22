@@ -1,5 +1,6 @@
 export * from "./components";
 export {
+  FALLBACK_WAGMI_CHAINS,
   createDefaultWagmiConfig,
   type DefaultWagmiConfigOptions,
 } from "./integrations/wagmi/config";
@@ -10,3 +11,4 @@ export {
   type RequestOptions,
   HttpError,
 } from "./lib/http";
+export { resolveAvailableWagmiChains } from "./lib/chains";

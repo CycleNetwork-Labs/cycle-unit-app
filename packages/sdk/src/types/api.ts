@@ -64,3 +64,26 @@ export type VaultAssetsEnvelope =
       assets?: VaultAssetDto[];
       result?: VaultAssetDto[];
     };
+
+export interface CommonChainDto {
+  chain_id?: string | number;
+  chain_name?: string;
+  chain_symbol?: string;
+  network_id?: string | number;
+  bridge_contract?: string;
+  chain_icon?: string;
+}
+
+export type CommonChainsEnvelope =
+  | CommonChainDto[]
+  | {
+      data?:
+        | CommonChainDto[]
+        | {
+            list?: CommonChainDto[];
+            items?: CommonChainDto[];
+            chains?: CommonChainDto[];
+          };
+      chains?: CommonChainDto[];
+      result?: CommonChainDto[];
+    };

@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import "@rainbow-me/rainbowkit/styles.css";
 import { RainbowKitProvider, lightTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Config } from "wagmi";
 import { WagmiProvider } from "wagmi";
+import type { Chain } from "viem";
 
-import { createDefaultWagmiConfig } from "../integrations/wagmi/config";
+import {
+  FALLBACK_WAGMI_CHAINS,
+  createDefaultWagmiConfig,
+} from "../integrations/wagmi/config";
+import { resolveAvailableWagmiChains } from "../lib/chains";
 import { cn } from "../lib/utils";
 import type {
   TransactionLayoutProps,
@@ -37,15 +47,52 @@ export function TransactionLayout({
     [walletConnectProjectId]
   );
 
-  const config = useMemo<Config>(() => {
-    if (wagmiConfig) {
-      return wagmiConfig;
+  const [resolvedChains, setResolvedChains] = useState<
+    readonly [Chain, ...Chain[]]
+  >(FALLBACK_WAGMI_CHAINS);
+  const [hasResolvedChains, setHasResolvedChains] = useState(false);
+
+  useEffect(() => {
+    if (wagmiConfig || hasResolvedChains) {
+      return;
     }
-    return createDefaultWagmiConfig({
-      walletConnectProjectId: resolvedProjectId,
-      appName: rainbowKitAppName,
-    });
-  }, [rainbowKitAppName, resolvedProjectId, wagmiConfig]);
+
+    let isMounted = true;
+    const controller = new AbortController();
+
+    resolveAvailableWagmiChains({ signal: controller.signal })
+      .then((chains) => {
+        if (!isMounted) {
+          return;
+        }
+        setResolvedChains(chains);
+        setHasResolvedChains(true);
+      })
+      .catch((error) => {
+        if (!isMounted || isAbortError(error)) {
+          return;
+        }
+        setResolvedChains(FALLBACK_WAGMI_CHAINS);
+        setHasResolvedChains(true);
+      });
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [hasResolvedChains, wagmiConfig]);
+
+  const derivedConfig = useMemo<Config>(
+    () =>
+      createDefaultWagmiConfig({
+        walletConnectProjectId: resolvedProjectId,
+        appName: rainbowKitAppName,
+        chains: resolvedChains,
+      }),
+    [rainbowKitAppName, resolvedProjectId, resolvedChains]
+  );
+
+  const config = wagmiConfig ?? derivedConfig;
 
   return (
     <WagmiProvider config={config}>
@@ -254,6 +301,10 @@ function TabTrigger({ label, value, isActive, onSelect }: TabTriggerProps) {
       {label}
     </button>
   );
+}
+
+function isAbortError(error: unknown): error is DOMException {
+  return error instanceof DOMException && error.name === "AbortError";
 }
 
 function inferWalletConnectProjectId(): string | undefined {

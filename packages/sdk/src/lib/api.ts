@@ -1,6 +1,8 @@
 import { DEFAULT_API_BASE_URL, API_URL_ENV_KEY } from "./constants";
 import { createHttpClient } from "./http";
 import type {
+  CommonChainDto,
+  CommonChainsEnvelope,
   VaultAssetChainDto,
   VaultAssetDto,
   VaultAssetsEnvelope,
@@ -36,6 +38,26 @@ export async function fetchVaultAssets(params: {
   );
   const payload = await apiClient.json<VaultAssetsEnvelope>(response);
   return normalizeVaultAssets(payload);
+}
+
+export async function fetchCommonChains(params: {
+  signal?: AbortSignal;
+} = {}): Promise<CommonChainDto[]> {
+  const response = await apiClient.get("/v5/common/chains", {
+    signal: params.signal,
+  });
+  const payload = await apiClient.json<CommonChainsEnvelope>(response);
+  return normalizeCommonChains(payload);
+}
+
+export async function fetchCommonChainIds(params: {
+  signal?: AbortSignal;
+} = {}): Promise<number[]> {
+  const chains = await fetchCommonChains(params);
+  const ids = chains
+    .map((chain) => parseChainId(chain?.chain_id))
+    .filter((id): id is number => id !== null);
+  return Array.from(new Set(ids));
 }
 
 function normalizeVaultAssets(
@@ -283,4 +305,80 @@ function sanitizeSlug(value: string): string {
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
+}
+
+function normalizeCommonChains(
+  payload: CommonChainsEnvelope | undefined
+): CommonChainDto[] {
+  const list = extractCommonChainList(payload);
+  if (!list || list.length === 0) {
+    return [];
+  }
+  return list.filter((item): item is CommonChainDto => item !== null);
+}
+
+function extractCommonChainList(
+  payload: CommonChainsEnvelope | undefined
+): CommonChainDto[] | undefined {
+  if (!payload) {
+    return undefined;
+  }
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (Array.isArray(payload.chains)) {
+    return payload.chains;
+  }
+
+  if (Array.isArray(payload.result)) {
+    return payload.result;
+  }
+
+  const data = payload.data;
+  if (!data) {
+    return undefined;
+  }
+
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (typeof data === "object") {
+    const withChains = data as { chains?: CommonChainDto[] };
+    if (Array.isArray(withChains.chains)) {
+      return withChains.chains;
+    }
+
+    const withList = data as { list?: CommonChainDto[] };
+    if (Array.isArray(withList.list)) {
+      return withList.list;
+    }
+
+    const withItems = data as { items?: CommonChainDto[] };
+    if (Array.isArray(withItems.items)) {
+      return withItems.items;
+    }
+  }
+
+  return undefined;
+}
+
+function parseChainId(value: string | number | undefined): number | null {
+  if (typeof value === "number") {
+    if (Number.isFinite(value)) {
+      return Math.trunc(value);
+    }
+    return null;
+  }
+
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number.parseInt(value.trim(), 10);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+
+  return null;
 }
