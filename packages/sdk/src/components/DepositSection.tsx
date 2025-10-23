@@ -250,8 +250,7 @@ export function DepositSection({
 
   const amountId = useId();
   const balanceAmount = walletBalance ?? activeToken?.balance ?? "0";
-  const balanceDisplay =
-    walletBalanceFormatted ?? balanceAmount ?? "0";
+  const balanceDisplay = walletBalanceFormatted ?? balanceAmount ?? "0";
 
   const handleMaxClick = useCallback(() => {
     if (balanceAmount && Number(balanceAmount) > 0) {
@@ -263,14 +262,15 @@ export function DepositSection({
     <form className="flex flex-col" onSubmit={handleSubmit}>
       <TokenSelect
         tokens={tokenOptions}
-        value={selectedTokenValue || undefined}
+        value={selectedTokenValue}
         onValueChange={setSelectedTokenValue}
         disabled={isProcessing || tokenOptions.length === 0}
         isLoading={isLoadingTokens && !providedTokens}
       />
       {!isLoadingTokens && tokenOptions.length === 0 ? (
         <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
-          No tokens available for this app. Update supported tokens to enable deposits.
+          No tokens available for this app. Update supported tokens to enable
+          deposits.
         </p>
       ) : null}
 
@@ -296,7 +296,7 @@ export function DepositSection({
           {activeChains.length > 0 ? (
             <ChainSelect
               chains={activeChains}
-              value={selectedChainId || undefined}
+              value={selectedChainId}
               onValueChange={setSelectedChainId}
               disabled={isProcessing || activeChains.length === 0}
               isLoading={isLoadingTokens && !providedTokens}
@@ -346,7 +346,8 @@ export function DepositSection({
             className="h-4 w-4 flex-shrink-0 md:h-5 md:w-5"
           />
           <span className="bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent">
-            Estimated deposit time for {activeChain?.name ?? "this chain"} is 1~3 minutes
+            Estimated deposit time for {activeChain?.name ?? "this chain"} is
+            1~3 minutes
           </span>
         </div>
       </div>

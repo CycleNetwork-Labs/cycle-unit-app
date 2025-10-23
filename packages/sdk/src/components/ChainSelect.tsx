@@ -5,13 +5,7 @@ import chevronWhiteIcon from "../img/chevron-white.svg";
 import { cn } from "../lib/utils";
 import { useCachedImage } from "../hooks/useCachedImage";
 import { LoadingSpinner } from "../ui/loading-spinner";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "../ui/select";
 import type { ChainSelectProps } from "../types/components/select";
 import type { SupportedChain } from "../types/token";
 
@@ -31,8 +25,6 @@ export function ChainSelect({
     onChange: onValueChange,
   });
 
-  const selectValue = currentValue ?? undefined;
-
   const selectedChain = useMemo(
     () => chains.find((chain) => chain.id === currentValue),
     [chains, currentValue]
@@ -47,6 +39,9 @@ export function ChainSelect({
     [setCurrentValue]
   );
 
+  // 确保 value 始终是字符串，避免 controlled/uncontrolled 切换
+  const selectValue = currentValue ?? "";
+
   return (
     <Select
       value={selectValue}
@@ -59,13 +54,11 @@ export function ChainSelect({
           className
         )}
       >
-        <SelectValue asChild>
-          <ChainTriggerDisplay
-            chain={selectedChain}
-            placeholder={placeholder}
-            isLoading={showLoadingPlaceholder}
-          />
-        </SelectValue>
+        <ChainTriggerDisplay
+          chain={selectedChain}
+          placeholder={placeholder}
+          isLoading={showLoadingPlaceholder}
+        />
         <div className="flex items-center gap-2">
           {isLoading ? <LoadingSpinner size="md" /> : null}
           <img

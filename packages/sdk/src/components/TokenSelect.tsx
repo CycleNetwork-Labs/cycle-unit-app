@@ -5,13 +5,7 @@ import { useCachedImage } from "../hooks/useCachedImage";
 import chevronIcon from "../img/chevron.svg";
 import { cn } from "../lib/utils";
 import { LoadingSpinner } from "../ui/loading-spinner";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "../ui/select";
 import type { TokenSelectProps } from "../types/components/select";
 import type { TokenOption } from "../types/token";
 
@@ -31,9 +25,6 @@ export function TokenSelect({
     onChange: onValueChange,
   });
 
-  const selectValue =
-    currentValue && currentValue.length > 0 ? currentValue : undefined;
-
   const selectedToken = useMemo(
     () => tokens.find((token) => token.value === currentValue),
     [currentValue, tokens]
@@ -49,6 +40,9 @@ export function TokenSelect({
     [setCurrentValue]
   );
 
+  // 确保 value 始终是字符串，避免 controlled/uncontrolled 切换
+  const selectValue = currentValue ?? "";
+
   return (
     <Select
       value={selectValue}
@@ -61,14 +55,12 @@ export function TokenSelect({
           className
         )}
       >
-        <SelectValue asChild>
-          <TokenTriggerDisplay
-            token={selectedToken}
-            placeholder={placeholder}
-            isLoading={showLoadingPlaceholder}
-            hasTokens={hasTokens}
-          />
-        </SelectValue>
+        <TokenTriggerDisplay
+          token={selectedToken}
+          placeholder={placeholder}
+          isLoading={showLoadingPlaceholder}
+          hasTokens={hasTokens}
+        />
 
         <div className="flex items-center gap-2">
           {isLoading ? <LoadingSpinner size="lg" /> : null}

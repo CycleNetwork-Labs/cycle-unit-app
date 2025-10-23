@@ -221,14 +221,15 @@ export function WithdrawSection({
     <form className="flex flex-col" onSubmit={handleSubmit}>
       <TokenSelect
         tokens={tokenOptions}
-        value={selectedTokenValue || undefined}
+        value={selectedTokenValue}
         onValueChange={setSelectedTokenValue}
         disabled={isProcessing || tokenOptions.length === 0}
         isLoading={isLoadingTokens && !providedTokens}
       />
       {!isLoadingTokens && tokenOptions.length === 0 ? (
         <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
-          No tokens available for this app. Update supported tokens to enable withdrawals.
+          No tokens available for this app. Update supported tokens to enable
+          withdrawals.
         </p>
       ) : null}
 
@@ -254,7 +255,7 @@ export function WithdrawSection({
           {activeChains.length > 0 ? (
             <ChainSelect
               chains={activeChains}
-              value={selectedChainId || undefined}
+              value={selectedChainId}
               onValueChange={setSelectedChainId}
               disabled={isProcessing || activeChains.length === 0}
               isLoading={isLoadingTokens && !providedTokens}
