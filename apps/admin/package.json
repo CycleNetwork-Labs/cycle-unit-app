@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@radix-ui/react-select": "^2.0.0",
-    "@rainbow-me/rainbowkit": "^2.2.0",
+    "@rainbow-me/rainbowkit": "^2.2.1",
     "@tanstack/react-query": "^5.66.10",
     "clsx": "^2.1.1",
     "cycle-unit": "workspace:*",

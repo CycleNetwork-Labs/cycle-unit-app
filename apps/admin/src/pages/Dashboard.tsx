@@ -10,6 +10,7 @@ import { AdminSectionCard } from "../components/AdminSectionCard";
 import { AppDetailForm } from "../components/AppDetailForm";
 import { AppInfoForm } from "../components/AppInfoForm";
 import { AppSdkSection } from "../components/AppSdkSection";
+import { CenteredLoader } from "../components/CenteredLoader";
 import { useAdminAuth } from "../hooks/useAdminAuth";
 import { useScrollSpy } from "../hooks/useScrollSpy";
 import { useAdminAppInfo } from "../hooks/useAdminAppInfo";
@@ -166,7 +167,7 @@ export function Dashboard() {
       const targetSection = document.getElementById(targetId);
       targetSection?.scrollIntoView({ behavior: "smooth", block: "start" });
     },
-    [setActiveId],
+    [setActiveId]
   );
 
   if (!isAuthenticated) {
@@ -195,12 +196,10 @@ export function Dashboard() {
       <CenteredStatusPanel
         tone="error"
         title="Unable to load app info"
-        description={
-          resolveErrorMessage(
-            appInfoError,
-            "Something went wrong while fetching the app info. Try again shortly."
-          )
-        }
+        description={resolveErrorMessage(
+          appInfoError,
+          "Something went wrong while fetching the app info. Try again shortly."
+        )}
         action={
           <button
             type="button"
@@ -219,12 +218,10 @@ export function Dashboard() {
       <CenteredStatusPanel
         tone="error"
         title="Unable to load app detail"
-        description={
-          resolveErrorMessage(
-            appDetailError,
-            "Something went wrong while fetching the app detail. Try again shortly."
-          )
-        }
+        description={resolveErrorMessage(
+          appDetailError,
+          "Something went wrong while fetching the app detail. Try again shortly."
+        )}
         action={
           <button
             type="button"
@@ -284,18 +281,6 @@ interface StatusPanelProps {
   tone?: "info" | "error" | "success";
   isLoading?: boolean;
   action?: React.ReactNode;
-}
-
-function CenteredLoader() {
-  return (
-    <main className="flex flex-1 items-center justify-center px-6 py-16">
-      <span
-        role="status"
-        aria-label="Loading"
-        className="h-8 w-8 animate-spin rounded-full border-2 border-[#121212]/20 border-t-[#121212]"
-      />
-    </main>
-  );
 }
 
 function CenteredStatusPanel(props: StatusPanelProps) {

@@ -124,18 +124,7 @@ export function TransactionLayout({
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider
-          theme={lightTheme({
-            overlayBlur: "small",
-            accentColor: "hsl(var(--primary))",
-            accentColorForeground: "hsl(var(--primary-foreground))",
-            borderRadius: "large",
-          })}
-          modalSize="compact"
-          appInfo={
-            rainbowKitAppName ? { appName: rainbowKitAppName } : undefined
-          }
-        >
+        <RainbowKitProvider>
           <TransactionLayoutInner
             defaultTab={defaultTab}
             availableTabs={availableTabs}

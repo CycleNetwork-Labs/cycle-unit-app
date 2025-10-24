@@ -29,13 +29,8 @@ export function AdminLoginButton({
   variant = "light",
 }: AdminLoginButtonProps) {
   const { status } = useAccount();
-  const {
-    isAuthenticated,
-    isLoggingIn,
-    login,
-    loginError,
-    session,
-  } = useAdminAuth();
+  const { isAuthenticated, isLoggingIn, login, loginError, session } =
+    useAdminAuth();
   const [localError, setLocalError] = useState<string | null>(null);
 
   const statusMessage = localError ?? loginError;
@@ -51,8 +46,7 @@ export function AdminLoginButton({
         authenticationStatus,
         mounted,
       }) => {
-        const ready =
-          mounted && authenticationStatus !== "loading";
+        const ready = mounted && authenticationStatus !== "loading";
         const connected =
           ready &&
           account &&
@@ -65,7 +59,8 @@ export function AdminLoginButton({
         if (!ready) {
           buttonLabel = "Loading…";
         } else if (!connected) {
-          buttonLabel = status === "connecting" ? "Connecting..." : "Connect Wallet";
+          buttonLabel =
+            status === "connecting" ? "Connecting..." : "Connect Wallet";
         } else if (isLoggingIn) {
           buttonLabel = "Signing...";
         } else if (isAuthenticated) {
@@ -113,10 +108,7 @@ export function AdminLoginButton({
             );
           } catch (error) {
             setLocalError(
-              resolveErrorMessage(
-                error,
-                "Something went wrong. Try again."
-              )
+              resolveErrorMessage(error, "Something went wrong. Try again.")
             );
           }
         };

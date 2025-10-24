@@ -59,19 +59,39 @@ async function fetchAndResolveChains(
   baseUrl: string,
   signal: AbortSignal | undefined
 ): Promise<readonly [Chain, ...Chain[]]> {
-  const chainIds = await fetchCommonChainIds({ baseUrl, signal });
-  const matchedChains = dedupeChains(
-    chainIds
-      .map((id) => KNOWN_CHAIN_MAP.get(id))
-      .filter((chain): chain is Chain => Boolean(chain))
-  );
+  try {
+    console.log(
+      "[fetchAndResolveChains] Starting to fetch chain list, baseUrl:",
+      baseUrl
+    );
+    const chainIds = await fetchCommonChainIds({ baseUrl, signal });
+    console.log("[fetchAndResolveChains] Fetched chain IDs:", chainIds);
 
-  if (matchedChains.length === 0) {
-    return FALLBACK_WAGMI_CHAINS;
+    const matchedChains = dedupeChains(
+      chainIds
+        .map((id) => KNOWN_CHAIN_MAP.get(id))
+        .filter((chain): chain is Chain => Boolean(chain))
+    );
+    console.log(
+      "[fetchAndResolveChains] Matched chains:",
+      matchedChains.map((c) => ({ id: c.id, name: c.name }))
+    );
+
+    if (matchedChains.length === 0) {
+      console.warn("[fetchAndResolveChains] No chains matched, using fallback");
+      return FALLBACK_WAGMI_CHAINS;
+    }
+
+    const merged = dedupeChains([...matchedChains, ...FALLBACK_WAGMI_CHAINS]);
+    console.log(
+      "[fetchAndResolveChains] Final chain list:",
+      merged.map((c) => ({ id: c.id, name: c.name }))
+    );
+    return toNonEmptyTuple(merged);
+  } catch (error) {
+    console.error("[fetchAndResolveChains] Failed to fetch chain list:", error);
+    throw error;
   }
-
-  const merged = dedupeChains([...matchedChains, ...FALLBACK_WAGMI_CHAINS]);
-  return toNonEmptyTuple(merged);
 }
 
 function collectKnownChains(): Chain[] {

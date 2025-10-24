@@ -92,12 +92,27 @@ export async function fetchCommonChains(params: {
   baseUrl: string;
   signal?: AbortSignal;
 }): Promise<CommonChainDto[]> {
-  const { client } = getClient(params.baseUrl);
-  const response = await client.get("/v5/common/chains", {
-    signal: params.signal,
-  });
-  const payload = await client.json<CommonChainsEnvelope>(response);
-  return normalizeCommonChains(payload);
+  try {
+    const { client } = getClient(params.baseUrl);
+    console.log(
+      "[fetchCommonChains] Sending request:",
+      `${client.baseUrl}/v5/common/chains`
+    );
+    const response = await client.get("/v5/common/chains", {
+      signal: params.signal,
+    });
+    console.log(
+      "[fetchCommonChains] Response status:",
+      response.status,
+      response.statusText
+    );
+    const payload = await client.json<CommonChainsEnvelope>(response);
+    console.log("[fetchCommonChains] Response data:", payload);
+    return normalizeCommonChains(payload);
+  } catch (error) {
+    console.error("[fetchCommonChains] Request failed:", error);
+    throw error;
+  }
 }
 
 export async function fetchCommonChainIds(params: {
