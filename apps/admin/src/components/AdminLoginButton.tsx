@@ -4,7 +4,6 @@ import clsx from "clsx";
 import { useAccount } from "wagmi";
 
 import { useAdminAuth } from "../hooks/useAdminAuth";
-import { formatWalletAddress } from "../lib/address";
 import { resolveErrorMessage } from "../lib/errors";
 
 type LoginButtonVariant = "light" | "dark";
@@ -23,15 +22,73 @@ const VARIANT_CLASS_MAP: Record<LoginButtonVariant, string> = {
   dark: "border-white bg-transparent text-white",
 };
 
+type WalletStatus = ReturnType<typeof useAccount>["status"];
+
+type ButtonAction = "none" | "connect" | "login";
+
+interface ButtonState {
+  label: string;
+  disabled: boolean;
+  action: ButtonAction;
+}
+
+const CONNECT_MODAL_ERROR_MESSAGE =
+  "Wallet modal is unavailable. Install a compatible wallet to continue.";
+const GENERIC_ERROR_MESSAGE = "Something went wrong. Try again.";
+
+function resolveButtonState(params: {
+  ready: boolean;
+  connected: boolean;
+  status: WalletStatus;
+  isLoggingIn: boolean;
+}): ButtonState {
+  const { ready, connected, status, isLoggingIn } = params;
+
+  if (!ready) {
+    return {
+      label: "Loading…",
+      disabled: true,
+      action: "none",
+    };
+  }
+
+  if (!connected) {
+    const isConnecting =
+      status === "connecting" || status === "reconnecting";
+    return {
+      label: isConnecting ? "Connecting..." : "Connect Wallet",
+      disabled: isConnecting,
+      action: "connect",
+    };
+  }
+
+  if (isLoggingIn) {
+    return {
+      label: "Signing...",
+      disabled: true,
+      action: "none",
+    };
+  }
+
+  return {
+    label: "Login",
+    disabled: false,
+    action: "login",
+  };
+}
+
 export function AdminLoginButton({
   className,
   showStatus = false,
   variant = "light",
 }: AdminLoginButtonProps) {
   const { status } = useAccount();
-  const { isAuthenticated, isLoggingIn, login, loginError, session } =
-    useAdminAuth();
+  const { isAuthenticated, isLoggingIn, login, loginError } = useAdminAuth();
   const [localError, setLocalError] = useState<string | null>(null);
+
+  if (isAuthenticated) {
+    return null;
+  }
 
   const statusMessage = localError ?? loginError;
   const variantClass = VARIANT_CLASS_MAP[variant];
@@ -39,12 +96,11 @@ export function AdminLoginButton({
   return (
     <ConnectButton.Custom>
       {({
-        account,
         chain,
-        openAccountModal,
         openConnectModal,
         authenticationStatus,
         mounted,
+        account,
       }) => {
         const ready = mounted && authenticationStatus !== "loading";
         const connected =
@@ -53,62 +109,42 @@ export function AdminLoginButton({
           chain &&
           (!authenticationStatus || authenticationStatus === "authenticated");
 
-        const walletLabel = session?.walletAddress ?? account?.address;
-
-        let buttonLabel: string;
-        if (!ready) {
-          buttonLabel = "Loading…";
-        } else if (!connected) {
-          buttonLabel =
-            status === "connecting" ? "Connecting..." : "Connect Wallet";
-        } else if (isLoggingIn) {
-          buttonLabel = "Signing...";
-        } else if (isAuthenticated) {
-          buttonLabel = formatWalletAddress(walletLabel ?? "Wallet Connected");
-        } else {
-          buttonLabel = "Login";
-        }
-
-        const disabled =
-          !ready ||
-          status === "connecting" ||
-          isLoggingIn ||
-          authenticationStatus === "loading";
+        const buttonState = resolveButtonState({
+          ready,
+          connected,
+          status,
+          isLoggingIn,
+        });
 
         const handleClick = async () => {
-          if (!ready) {
+          if (buttonState.action === "none") {
             return;
           }
 
           setLocalError(null);
 
+          if (buttonState.action === "connect") {
+            if (openConnectModal) {
+              openConnectModal();
+            } else {
+              setLocalError(CONNECT_MODAL_ERROR_MESSAGE);
+            }
+            return;
+          }
+
+          if (buttonState.action !== "login") {
+            return;
+          }
+
+          if (isLoggingIn) {
+            return;
+          }
+
           try {
-            if (!connected) {
-              if (openConnectModal) {
-                openConnectModal();
-                return;
-              }
-              throw new Error(
-                "Wallet modal is unavailable. Install a compatible wallet to continue."
-              );
-            }
-
-            if (!isAuthenticated) {
-              await login();
-              return;
-            }
-
-            if (openAccountModal) {
-              openAccountModal();
-              return;
-            }
-
-            setLocalError(
-              "Account controls are unavailable. Try reconnecting your wallet."
-            );
+            await login();
           } catch (error) {
             setLocalError(
-              resolveErrorMessage(error, "Something went wrong. Try again.")
+              resolveErrorMessage(error, GENERIC_ERROR_MESSAGE)
             );
           }
         };
@@ -119,14 +155,9 @@ export function AdminLoginButton({
               type="button"
               className={clsx(BASE_BUTTON_CLASS, variantClass, className)}
               onClick={handleClick}
-              disabled={disabled}
-              title={
-                connected && isAuthenticated
-                  ? "Manage your connected wallet."
-                  : undefined
-              }
+              disabled={buttonState.disabled}
             >
-              {buttonLabel}
+              {buttonState.label}
             </button>
             {showStatus && statusMessage ? (
               <p className="mt-2 text-xs font-medium text-red-500">

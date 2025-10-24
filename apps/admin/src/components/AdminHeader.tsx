@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import logoUrl from "../assets/logo.svg";
-import { AdminLoginButton } from "./AdminLoginButton";
+import { AdminWalletButton } from "./AdminWalletButton";
 
 const HEADER_LINKS = ["Docs", "Github"];
 
@@ -31,7 +31,7 @@ export function AdminHeader({ horizontalPadding }: AdminHeaderProps) {
             {label}
           </button>
         ))}
-        <AdminLoginButton variant="dark" />
+        <AdminWalletButton />
       </div>
     </header>
   );

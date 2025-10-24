@@ -11,6 +11,11 @@ export interface TransactionLayoutProps {
   availableTabs?: TransactionTab[];
   tokenSymbol?: string;
   /**
+   * When true (default), the layout mounts its own Wagmi/RainbowKit/QueryClient providers.
+   * Set to false if the host application already supplies compatible providers.
+   */
+  withProviders?: boolean;
+  /**
    * Base URL for Cycle API requests. Required for all API communication.
    */
   apiBaseUrl: string;
