@@ -8,6 +8,7 @@ import { fetchCommonChainIds } from "./api";
 
 type ResolveOptions = {
   signal?: AbortSignal;
+  baseUrl: string;
 };
 
 const KNOWN_CHAINS: Chain[] = [...collectKnownChains(), cycleSailboat];
@@ -15,48 +16,50 @@ const KNOWN_CHAIN_MAP = new Map<number, Chain>(
   KNOWN_CHAINS.map((chain) => [chain.id, chain])
 );
 
-let cachedChains: readonly [Chain, ...Chain[]] | null = null;
-let pendingChainsPromise: Promise<readonly [Chain, ...Chain[]]> | null = null;
+const cachedChainsMap = new Map<string, readonly [Chain, ...Chain[]]>();
+const pendingChainsMap = new Map<
+  string,
+  Promise<readonly [Chain, ...Chain[]]>
+>();
 
 export async function resolveAvailableWagmiChains(
-  options: ResolveOptions = {}
+  options: ResolveOptions
 ): Promise<readonly [Chain, ...Chain[]]> {
-  if (cachedChains) {
-    return cachedChains;
+  const cacheKey = options.baseUrl;
+
+  const cached = cachedChainsMap.get(cacheKey);
+  if (cached) {
+    return cached;
   }
 
-  if (pendingChainsPromise) {
-    try {
-      return await pendingChainsPromise;
-    } catch {
-      // fall through and retry
-    }
+  let pending = pendingChainsMap.get(cacheKey);
+  if (!pending) {
+    pending = fetchAndResolveChains(options.baseUrl, options.signal)
+      .then((chains) => {
+        cachedChainsMap.set(cacheKey, chains);
+        return chains;
+      })
+      .catch((error) => {
+        if (isAbortError(error)) {
+          throw error;
+        }
+        cachedChainsMap.set(cacheKey, FALLBACK_WAGMI_CHAINS);
+        return FALLBACK_WAGMI_CHAINS;
+      })
+      .finally(() => {
+        pendingChainsMap.delete(cacheKey);
+      });
+    pendingChainsMap.set(cacheKey, pending);
   }
 
-  const promise = fetchAndResolveChains(options.signal)
-    .then((chains) => {
-      cachedChains = chains;
-      return chains;
-    })
-    .catch((error) => {
-      if (isAbortError(error)) {
-        throw error;
-      }
-      cachedChains = FALLBACK_WAGMI_CHAINS;
-      return cachedChains;
-    })
-    .finally(() => {
-      pendingChainsPromise = null;
-    });
-
-  pendingChainsPromise = promise;
-  return promise;
+  return pending;
 }
 
 async function fetchAndResolveChains(
+  baseUrl: string,
   signal: AbortSignal | undefined
 ): Promise<readonly [Chain, ...Chain[]]> {
-  const chainIds = await fetchCommonChainIds({ signal });
+  const chainIds = await fetchCommonChainIds({ baseUrl, signal });
   const matchedChains = dedupeChains(
     chainIds
       .map((id) => KNOWN_CHAIN_MAP.get(id))

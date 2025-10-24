@@ -1,10 +1,11 @@
 import type { ChangeEvent, FormEvent } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import logoFadedBgUrl from "../assets/logo-faded-bg.svg";
 import { AdminLoginPrompt } from "../components/AdminLoginPrompt";
 import { HEADER_HEIGHT } from "../constants/layout";
+import { resolveAdminApiBaseUrl } from "../lib/env";
 import { useAdminAuth } from "../hooks/useAdminAuth";
 import { useAdminAppInfo } from "../hooks/useAdminAppInfo";
 import { createAdminApp } from "../lib/adminApi";
@@ -12,14 +13,19 @@ import { createAdminApp } from "../lib/adminApi";
 export function CreateApp() {
   const { isAuthenticated, session } = useAdminAuth();
   const navigate = useNavigate();
-  const { appInfo, isLoading: isInfoLoading } = useAdminAppInfo({ enabled: true });
+  const { appInfo, isLoading: isInfoLoading } = useAdminAppInfo({
+    enabled: true,
+  });
+  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
 
   const [formValues, setFormValues] = useState({
     organisation: "",
     appName: "",
   });
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [statusTone, setStatusTone] = useState<"success" | "error" | null>(null);
+  const [statusTone, setStatusTone] = useState<"success" | "error" | null>(
+    null
+  );
 
   const createAppMutation = useMutation({
     mutationFn: async (payload: { organisation: string; appName: string }) => {
@@ -29,6 +35,7 @@ export function CreateApp() {
           app_name: payload.appName,
         },
         token: session?.jwt ?? undefined,
+        baseUrl: apiBaseUrl,
       });
       if (response.code !== 0) {
         throw new Error(response.message || "Failed to create app.");
@@ -93,6 +100,12 @@ export function CreateApp() {
   }, [navigate]);
 
   const isSubmitting = createAppMutation.isPending;
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/", { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   if (!isAuthenticated) {
     return <AdminLoginPrompt />;

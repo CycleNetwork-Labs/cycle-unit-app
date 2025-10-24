@@ -1,5 +1,3 @@
-import { DEFAULT_API_BASE_URL } from "./constants";
-
 export type HttpClientOptions = {
   baseUrl?: string;
   headers?: Record<string, string>;
@@ -52,7 +50,12 @@ async function parseJsonSafe(res: Response): Promise<unknown> {
 }
 
 export function createHttpClient(options: HttpClientOptions = {}) {
-  const baseUrl = (options.baseUrl ?? DEFAULT_API_BASE_URL).trim();
+  const baseUrl = options.baseUrl?.trim();
+  if (!baseUrl) {
+    throw new Error(
+      "createHttpClient requires a baseUrl. Provide the Cycle API base URL via component props or environment configuration."
+    );
+  }
   const defaultHeaders = options.headers ?? {};
 
   async function handle(res: Response) {

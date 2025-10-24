@@ -4,6 +4,7 @@ import {
   parseUnits,
   isAddress,
   publicActions,
+  type Abi,
   type Address,
   type WalletClient,
   type Hex,
@@ -36,6 +37,7 @@ interface DepositExecutorOptions {
   vaultAddress?: string;
   contractMap?: Record<number, ChainContractsConfig>;
   onComplete?: (action: DepositAction) => void;
+  apiBaseUrl: string;
 }
 
 interface ExecuteDepositParams {
@@ -54,7 +56,7 @@ type AppWalletClient = WalletClient<any, any, any>;
 type WriteContractParams = Parameters<AppWalletClient["writeContract"]>[0];
 type WriteContractRequest = {
   address: Address;
-  abi: unknown;
+  abi: Abi;
   functionName: string;
   args?: readonly unknown[];
   value?: bigint;
@@ -62,8 +64,9 @@ type WriteContractRequest = {
 };
 
 export function useDepositExecutor(
-  options: DepositExecutorOptions = {}
+  options: DepositExecutorOptions
 ): DepositExecutorResult {
+  const baseUrl = options.apiBaseUrl;
   const vaultChainId = options.vaultChainId ?? DEFAULT_PRIMARY_CHAIN_ID;
   const contractOverrides = options.contractMap;
   const vaultAddressOverride = options.vaultAddress;
@@ -84,7 +87,6 @@ export function useDepositExecutor(
 
   const waitForReceiptQuery = useWaitForTransactionReceipt({
     hash: pendingTransaction?.hash ?? undefined,
-    chainId: pendingTransaction?.chainId,
     confirmations: 1,
     query: {
       enabled: Boolean(pendingTransaction?.hash),
@@ -195,17 +197,16 @@ export function useDepositExecutor(
           } else {
             await extendedClient.waitForTransactionReceipt({
               hash,
-              chainId: targetChainId,
             });
           }
           return hash;
         };
-        const readContract = <TResult>(request: {
+        const readContract = (request: {
           address: Address;
-          abi: unknown;
+          abi: Abi;
           functionName: string;
           args?: readonly unknown[];
-        }) => extendedClient.readContract<TResult>(request);
+        }) => extendedClient.readContract(request);
 
         const decimals = chain.decimals ?? token.decimals ?? 18;
         const isPrimaryChain = sourceChainId === vaultChainId;
@@ -241,12 +242,12 @@ export function useDepositExecutor(
           // 打印当前 allowance（仅限 ERC-20 代币）
           if (!isNativeToken && tokenAddress && address) {
             try {
-              const currentAllowance = await readContract<bigint>({
+              const currentAllowance = (await readContract({
                 address: tokenAddress,
                 abi: erc20Abi,
                 functionName: "allowance",
                 args: [address, vaultAddress],
-              });
+              })) as bigint;
               console.info("Current allowance before deposit", {
                 token: tokenAddress,
                 owner: address,
@@ -293,7 +294,10 @@ export function useDepositExecutor(
           }
 
           const destinationNetworkId =
-            (await resolveVaultNetworkIdFromCommonChains(vaultChainId)) ??
+            (await resolveVaultNetworkIdFromCommonChains(
+              vaultChainId,
+              baseUrl
+            )) ??
             resolveDestinationNetworkId({
               chain,
               sourceFallback,
@@ -329,12 +333,12 @@ export function useDepositExecutor(
           // 打印当前 allowance（仅限 ERC-20 代币）
           if (!isNativeToken && tokenAddress && address) {
             try {
-              const currentAllowance = await readContract<bigint>({
+              const currentAllowance = (await readContract({
                 address: tokenAddress,
                 abi: erc20Abi,
                 functionName: "allowance",
                 args: [address, bridgeContract],
-              });
+              })) as bigint;
               console.info("Current allowance before bridgeToken", {
                 token: tokenAddress,
                 owner: address,
@@ -420,6 +424,7 @@ export function useDepositExecutor(
       switchChainAsync,
       walletClientQuery,
       waitForTransactionCompletion,
+      baseUrl,
     ]
   );
 
@@ -475,12 +480,12 @@ async function ensureApprovalIfNeeded(params: {
     request: WriteContractRequest,
     options?: { trackReceipt?: boolean; chainId?: number }
   ) => Promise<unknown>;
-  readContract: <TResult>(request: {
+  readContract: (request: {
     address: Address;
-    abi: unknown;
+    abi: Abi;
     functionName: string;
     args?: readonly unknown[];
-  }) => Promise<TResult>;
+  }) => Promise<unknown>;
   owner: Address | string | null;
   tokenAddress?: Address;
   spender?: Address;
@@ -508,7 +513,7 @@ async function ensureApprovalIfNeeded(params: {
   }
 
   try {
-    const allowance = (await readContract<bigint>({
+    const allowance = (await readContract({
       address: tokenAddress,
       abi: erc20Abi,
       functionName: "allowance",
@@ -645,18 +650,22 @@ function resolveDestinationNetworkId(params: {
   return undefined;
 }
 
-let cachedChainNetworks: Map<number, number> | null = null;
-let chainNetworksPromise: Promise<Map<number, number>> | null = null;
+const chainNetworkCache = new Map<string, Map<number, number>>();
+const chainNetworkPromiseCache = new Map<
+  string,
+  Promise<Map<number, number>>
+>();
 
 async function resolveVaultNetworkIdFromCommonChains(
-  chainId: number
+  chainId: number,
+  baseUrl: string
 ): Promise<number | undefined> {
   if (!Number.isFinite(chainId)) {
     return undefined;
   }
 
   try {
-    const map = await ensureChainNetworkMap();
+    const map = await ensureChainNetworkMap(baseUrl);
     return map.get(Math.trunc(chainId));
   } catch (error) {
     console.warn(
@@ -667,24 +676,33 @@ async function resolveVaultNetworkIdFromCommonChains(
   }
 }
 
-async function ensureChainNetworkMap(): Promise<Map<number, number>> {
-  if (cachedChainNetworks) {
-    return cachedChainNetworks;
+async function ensureChainNetworkMap(
+  baseUrl: string
+): Promise<Map<number, number>> {
+  const cached = chainNetworkCache.get(baseUrl);
+  if (cached) {
+    return cached;
   }
 
-  if (!chainNetworksPromise) {
-    chainNetworksPromise = fetchCommonChains().then((chains) =>
-      buildChainNetworkMap(chains)
-    );
+  let pending = chainNetworkPromiseCache.get(baseUrl);
+  if (!pending) {
+    pending = fetchCommonChains({ baseUrl })
+      .then((chains) => {
+        const map = buildChainNetworkMap(chains);
+        chainNetworkCache.set(baseUrl, map);
+        return map;
+      })
+      .catch((error) => {
+        chainNetworkCache.delete(baseUrl);
+        throw error;
+      })
+      .finally(() => {
+        chainNetworkPromiseCache.delete(baseUrl);
+      });
+    chainNetworkPromiseCache.set(baseUrl, pending);
   }
 
-  try {
-    const map = await chainNetworksPromise;
-    cachedChainNetworks = map;
-    return map;
-  } finally {
-    chainNetworksPromise = null;
-  }
+  return pending;
 }
 
 function buildChainNetworkMap(chains: CommonChainDto[]): Map<number, number> {

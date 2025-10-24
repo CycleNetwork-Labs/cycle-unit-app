@@ -99,3 +99,58 @@ export type CommonChainsEnvelope =
       chains?: CommonChainDto[];
       result?: CommonChainDto[];
     };
+
+export interface WithdrawBalanceDto {
+  tokenSymbol?: string;
+  tokenDecimals?: number | string;
+  tokenAmount?: string | number;
+  feeSymbol?: string;
+  feeDecimals?: number | string;
+  feeAmount?: string | number;
+}
+
+export interface WithdrawBalanceItem {
+  tokenSymbol: string;
+  tokenDecimals: number;
+  tokenAmount: string;
+  feeSymbol: string;
+  feeDecimals: number;
+  feeAmount: string;
+}
+
+export interface WithdrawRequestMessageDto {
+  tokenSymbol: string;
+  amount: string;
+  destinationChainId: number;
+  chainId: number;
+  timestamp: number;
+}
+
+export interface WithdrawRequestPayloadDto {
+  userAddress: string;
+  message: WithdrawRequestMessageDto;
+  signature: string;
+}
+
+export interface WithdrawRequestResponseDto {
+  code: number;
+  message: string;
+  data?: string;
+}
+
+export type WithdrawBalanceEnvelope =
+  | WithdrawBalanceDto[]
+  | {
+      code?: number | string;
+      data?:
+        | WithdrawBalanceDto[]
+        | {
+            list?: WithdrawBalanceDto[];
+            items?: WithdrawBalanceDto[];
+            balances?: WithdrawBalanceDto[];
+            result?: WithdrawBalanceDto[];
+            data?: WithdrawBalanceDto[];
+          };
+      balances?: WithdrawBalanceDto[];
+      result?: WithdrawBalanceDto[];
+    };

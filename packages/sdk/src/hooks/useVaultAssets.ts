@@ -11,9 +11,9 @@ const EMPTY_LIST: TokenWithChains[] = [];
 
 export function useVaultAssets(
   vault: string,
-  options: UseVaultAssetsOptions = {}
+  options: UseVaultAssetsOptions
 ): UseVaultAssetsResult {
-  const { enabled = true } = options;
+  const { enabled = true, baseUrl } = options;
 
   const [tokens, setTokens] = useState<TokenWithChains[]>(EMPTY_LIST);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -37,6 +37,7 @@ export function useVaultAssets(
       try {
         const assets = await fetchVaultAssets({
           vault,
+          baseUrl,
           signal: controller.signal,
         });
         if (!isActive) {
@@ -65,7 +66,7 @@ export function useVaultAssets(
       isActive = false;
       controller.abort();
     };
-  }, [vault, enabled]);
+  }, [vault, enabled, baseUrl]);
 
   return {
     tokens,

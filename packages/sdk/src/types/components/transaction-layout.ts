@@ -11,6 +11,10 @@ export interface TransactionLayoutProps {
   availableTabs?: TransactionTab[];
   tokenSymbol?: string;
   /**
+   * Base URL for Cycle API requests. Required for all API communication.
+   */
+  apiBaseUrl: string;
+  /**
    * Identifier used to fetch available assets from the Cycle API.
    */
   appId?: string;

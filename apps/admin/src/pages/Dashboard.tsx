@@ -78,6 +78,12 @@ export function Dashboard() {
   } = useAdminAppDetail();
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/", { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
+
+  useEffect(() => {
     if (isAuthenticated && isMissingAppInfo) {
       navigate("/create-app", { replace: true });
     }

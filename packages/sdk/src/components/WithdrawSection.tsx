@@ -5,19 +5,29 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
 } from "react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
-import { useAccount } from "wagmi";
+import { useAccount, useSignTypedData } from "wagmi";
+import { formatUnits, parseUnits, type Address } from "viem";
 
 import { useAppAssets } from "../hooks/useAppAssets";
-import { useTokenBalance } from "../hooks/useTokenBalance";
-import { isPositiveNumber } from "../lib/utils";
+import { useWithdrawBalances } from "../hooks/useWithdrawBalances";
+import type { WithdrawTokenBalance } from "../types/hooks/useWithdrawBalances";
+import { submitWithdrawRequest } from "../lib/api";
+import { isPositiveNumber, isValidDecimalInput } from "../lib/utils";
 import type { WithdrawAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
 import { Button } from "../ui/button";
 import { ChainSelect } from "./ChainSelect";
 import { TokenSelect } from "./TokenSelect";
+
+const WITHDRAW_EIP712_DOMAIN_NAME = "Cycle Network";
+const WITHDRAW_EIP712_DOMAIN_VERSION = "1";
+const ZERO_ADDRESS: Address =
+  "0x0000000000000000000000000000000000000000";
+const SUCCESS_TOAST_DURATION_MS = 3200;
 
 interface WithdrawSectionProps {
   tokenSymbol: string;
@@ -25,6 +35,8 @@ interface WithdrawSectionProps {
   tokens?: TokenWithChains[];
   isProcessing: boolean;
   onWithdraw?: (action: WithdrawAction) => void;
+  vaultChainId?: number;
+  apiBaseUrl: string;
 }
 
 export function WithdrawSection({
@@ -33,8 +45,11 @@ export function WithdrawSection({
   tokens,
   isProcessing,
   onWithdraw,
+  vaultChainId,
+  apiBaseUrl,
 }: WithdrawSectionProps) {
-  const { isConnected } = useAccount();
+  const { address, isConnected } = useAccount();
+  const { signTypedDataAsync } = useSignTypedData();
   const { openConnectModal } = useConnectModal();
 
   const providedTokens = tokens && tokens.length > 0 ? tokens : undefined;
@@ -48,6 +63,7 @@ export function WithdrawSection({
     error: appTokensError,
   } = useAppAssets(normalizedAppId, {
     enabled: shouldFetchAppAssets,
+    baseUrl: apiBaseUrl,
   });
 
   const isLoadingTokens = shouldFetchAppAssets ? isLoadingAppTokens : false;
@@ -72,6 +88,10 @@ export function WithdrawSection({
     () => tokenOptions[0]?.value ?? ""
   );
   const [amount, setAmount] = useState("");
+  const [selectedChainId, setSelectedChainId] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!tokenOptions.length) {
@@ -101,10 +121,9 @@ export function WithdrawSection({
     [availableTokens, selectedTokenValue]
   );
 
-  const activeChains = useMemo(() => activeToken?.chains ?? [], [activeToken]);
-
-  const [selectedChainId, setSelectedChainId] = useState<string>(
-    () => activeChains[0]?.id ?? ""
+  const activeChains = useMemo(
+    () => activeToken?.chains ?? [],
+    [activeToken]
   );
 
   useEffect(() => {
@@ -115,16 +134,14 @@ export function WithdrawSection({
       }
       return;
     }
-
     if (selectedChainId && availableChainIds.includes(selectedChainId)) {
       return;
     }
-
     const fallbackChainId = availableChainIds[0] ?? "";
     if (selectedChainId !== fallbackChainId) {
       setSelectedChainId(fallbackChainId);
     }
-  }, [selectedChainId, activeChains]);
+  }, [activeChains, selectedChainId]);
 
   const activeChain = useMemo<SupportedChain | undefined>(() => {
     if (selectedChainId) {
@@ -133,17 +150,14 @@ export function WithdrawSection({
     return activeChains[0];
   }, [activeChains, selectedChainId]);
 
-  const displayTokenLabel = activeToken?.label ?? tokenSymbol;
-  const balanceUnitLabel = activeChain?.tokenName ?? displayTokenLabel;
-
   const {
-    formatted: walletBalanceFormatted,
-    normalized: walletBalance,
+    balances: withdrawBalances,
     isLoading: isBalanceLoading,
+    error: withdrawBalancesError,
     refetch: balanceRefetch,
-  } = useTokenBalance({
-    token: activeToken,
-    chain: activeChain,
+  } = useWithdrawBalances(address, {
+    baseUrl: apiBaseUrl,
+    enabled: isConnected,
   });
 
   const balanceRefetchRef = useRef(balanceRefetch);
@@ -153,14 +167,98 @@ export function WithdrawSection({
 
   useEffect(() => {
     setAmount("");
-    if (activeChain?.id) {
-      void balanceRefetchRef.current?.();
+    setRequestError(null);
+  }, [activeToken?.value, activeChain?.id]);
+
+  useEffect(() => {
+    if (!toastMessage) {
+      return;
     }
-  }, [activeChain?.id, activeToken?.value]);
+    const timer = setTimeout(
+      () => setToastMessage(null),
+      SUCCESS_TOAST_DURATION_MS
+    );
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
+
+  useEffect(() => {
+    if (!isConnected) {
+      return;
+    }
+    void balanceRefetchRef.current?.();
+  }, [isConnected, activeToken?.value, activeChain?.id]);
+
+  const balanceBySymbol = useMemo(() => {
+    const map = new Map<string, WithdrawTokenBalance>();
+    withdrawBalances.forEach((item) => {
+      const key = createSymbolKey(item.tokenSymbol);
+      if (key) {
+        map.set(key, item);
+      }
+    });
+    return map;
+  }, [withdrawBalances]);
+
+  const symbolKeys = useMemo(
+    () => collectTokenSymbolKeys(activeToken),
+    [activeToken]
+  );
+
+  const activeTokenBalance = useMemo<WithdrawTokenBalance | undefined>(() => {
+    for (const key of symbolKeys) {
+      const balance = balanceBySymbol.get(key);
+      if (balance) {
+        return balance;
+      }
+    }
+    return undefined;
+  }, [balanceBySymbol, symbolKeys]);
+
+  const displayTokenLabel = activeToken?.label ?? tokenSymbol;
+  const balanceUnitLabel = activeTokenBalance?.tokenSymbol ?? displayTokenLabel;
+
+  const balanceAmount =
+    activeTokenBalance?.tokenAmountFormatted ?? activeToken?.balance ?? "0";
+
+  const withdrawableAmount = useMemo(() => {
+    if (!activeTokenBalance) {
+      return balanceAmount;
+    }
+    if (
+      !symbolsEqual(
+        activeTokenBalance.tokenSymbol,
+        activeTokenBalance.feeSymbol
+      )
+    ) {
+      return activeTokenBalance.tokenAmountFormatted;
+    }
+    const adjustedFee = alignAmountDecimals(
+      activeTokenBalance.feeAmountRaw,
+      activeTokenBalance.feeDecimals,
+      activeTokenBalance.tokenDecimals
+    );
+    const tokenAmountRaw = activeTokenBalance.tokenAmountRaw;
+    const withdrawableRaw =
+      tokenAmountRaw > adjustedFee ? tokenAmountRaw - adjustedFee : 0n;
+    return formatAmountWithDecimals(
+      withdrawableRaw,
+      activeTokenBalance.tokenDecimals
+    );
+  }, [activeTokenBalance, balanceAmount]);
+
+  const transactionFeeAmount =
+    activeTokenBalance?.feeAmountFormatted ?? "0";
+  const transactionFeeSymbol =
+    activeTokenBalance?.feeSymbol ?? displayTokenLabel;
+
+  const destinationChainId = getNumericChainId(activeChain);
+  const resolvedVaultChainId = resolveVaultChainId(vaultChainId);
+  const hasSigner = typeof signTypedDataAsync === "function";
+  const isSubmitProcessing = isProcessing || isSubmitting;
 
   const buttonLabel = !isConnected
     ? "Connect Wallet"
-    : isProcessing
+    : isSubmitProcessing
     ? "Processing…"
     : isLoadingTokens
     ? "Loading…"
@@ -168,148 +266,456 @@ export function WithdrawSection({
 
   const amountIsValid = useMemo(() => isPositiveNumber(amount), [amount]);
 
+  const handleAmountChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const nextValue = event.currentTarget.value;
+      if (isValidDecimalInput(nextValue)) {
+        setAmount(nextValue);
+        if (requestError) {
+          setRequestError(null);
+        }
+      }
+    },
+    [requestError]
+  );
+
   const buttonDisabled =
     isConnected &&
-    (isProcessing ||
+    (isSubmitProcessing ||
       isLoadingTokens ||
       isBalanceLoading ||
       !amountIsValid ||
       !activeToken ||
-      !activeChain);
+      !activeChain ||
+      destinationChainId === null ||
+      resolvedVaultChainId === null ||
+      !hasSigner);
 
   const handleSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (!isConnected) {
         openConnectModal?.();
         return;
       }
-      if (isProcessing || !amountIsValid || !activeToken || !activeChain) {
+      if (
+        isSubmitProcessing ||
+        !amountIsValid ||
+        !activeToken ||
+        !activeChain ||
+        destinationChainId === null ||
+        resolvedVaultChainId === null ||
+        !hasSigner ||
+        !address
+      ) {
         return;
       }
-      onWithdraw?.({
-        amount,
-        token: activeToken,
-        chain: activeChain,
-      });
-      void balanceRefetchRef.current?.();
-      setAmount("");
+      const tokenDecimals = resolveTokenDecimals(
+        activeToken,
+        activeChain,
+        activeTokenBalance
+      );
+      const tokenSymbolForMessage = resolveTokenSymbol(
+        activeToken,
+        activeTokenBalance,
+        tokenSymbol
+      );
+      if (!tokenSymbolForMessage) {
+        setRequestError("Missing token symbol for withdrawal.");
+        return;
+      }
+      let rawAmount: bigint;
+      try {
+        rawAmount = parseUnits(amount, tokenDecimals);
+      } catch {
+        setRequestError("Invalid amount format.");
+        return;
+      }
+      if (rawAmount <= 0n) {
+        setRequestError("Amount must be greater than zero.");
+        return;
+      }
+      const timestamp = Math.floor(Date.now() / 1000);
+      if (!signTypedDataAsync) {
+        setRequestError("Wallet does not support typed data signing.");
+        return;
+      }
+
+      const withdrawMessage = {
+        tokenSymbol: tokenSymbolForMessage,
+        amount: rawAmount.toString(),
+        destinationChainId,
+        chainId: resolvedVaultChainId,
+        timestamp,
+      };
+
+      const typedDomain = {
+        name: WITHDRAW_EIP712_DOMAIN_NAME,
+        version: WITHDRAW_EIP712_DOMAIN_VERSION,
+        chainId: BigInt(resolvedVaultChainId),
+        verifyingContract: ZERO_ADDRESS,
+      } as const;
+
+      const typedTypes = {
+        EIP712Domain: [
+          { name: "name", type: "string" },
+          { name: "version", type: "string" },
+          { name: "chainId", type: "uint256" },
+          { name: "verifyingContract", type: "address" },
+        ],
+        Withdraw: [
+          { name: "tokenSymbol", type: "string" },
+          { name: "amount", type: "uint256" },
+          { name: "destinationChainId", type: "uint256" },
+          { name: "chainId", type: "uint256" },
+          { name: "timestamp", type: "uint256" },
+        ],
+      } as const;
+
+      const typedMessage = {
+        tokenSymbol: withdrawMessage.tokenSymbol,
+        amount: rawAmount,
+        destinationChainId: BigInt(withdrawMessage.destinationChainId),
+        chainId: BigInt(withdrawMessage.chainId),
+        timestamp: BigInt(withdrawMessage.timestamp),
+      } as const;
+
+      if (process.env.NODE_ENV !== "production") {
+        // eslint-disable-next-line no-console
+        console.log("[Withdraw] Signing payload", {
+          domain: typedDomain,
+          types: typedTypes,
+          primaryType: "Withdraw",
+          message: typedMessage,
+        });
+      }
+
+      setIsSubmitting(true);
+      setRequestError(null);
+
+      try {
+        const signature = await signTypedDataAsync({
+          domain: typedDomain,
+          types: typedTypes,
+          primaryType: "Withdraw",
+          message: typedMessage,
+        });
+        const response = await submitWithdrawRequest({
+          payload: {
+            userAddress: address,
+            message: withdrawMessage,
+            signature,
+          },
+          baseUrl: apiBaseUrl,
+        });
+
+        if (response.code === 0) {
+          setToastMessage("Withdraw request submitted.");
+          onWithdraw?.({
+            amount,
+            token: activeToken,
+            chain: activeChain,
+          });
+          setAmount("");
+          await balanceRefetchRef.current?.();
+        } else {
+          setRequestError(
+            response.message || "Failed to submit withdraw request."
+          );
+        }
+      } catch (error) {
+        if (error instanceof Error) {
+          setRequestError(error.message);
+        } else {
+          setRequestError("Failed to submit withdraw request.");
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
     },
     [
+      address,
       activeChain,
       activeToken,
+      activeTokenBalance,
       amount,
       amountIsValid,
+      destinationChainId,
       isConnected,
-      isProcessing,
+      isSubmitProcessing,
+      hasSigner,
       onWithdraw,
       openConnectModal,
+      resolvedVaultChainId,
+      signTypedDataAsync,
+      tokenSymbol,
     ]
   );
 
   const amountId = useId();
-  const balanceAmount = walletBalance ?? activeToken?.balance ?? "0";
-  const balanceDisplay = walletBalanceFormatted ?? balanceAmount ?? "0";
-
   const handleMaxClick = useCallback(() => {
-    if (balanceAmount && Number(balanceAmount) > 0) {
-      setAmount(balanceAmount);
+    if (!withdrawableAmount) {
+      return;
     }
-  }, [balanceAmount]);
+    const numeric = Number(withdrawableAmount);
+    if (Number.isFinite(numeric) && numeric > 0) {
+      setAmount(withdrawableAmount);
+    }
+  }, [withdrawableAmount]);
+
+  const balanceDisplayText = `${balanceAmount} ${balanceUnitLabel}`;
+  const withdrawableDisplayText = `${withdrawableAmount} ${balanceUnitLabel}`;
+  const transactionFeeDisplayText = `${transactionFeeAmount} ${transactionFeeSymbol}`;
 
   return (
-    <form className="flex flex-col" onSubmit={handleSubmit}>
-      <TokenSelect
-        tokens={tokenOptions}
-        value={selectedTokenValue}
-        onValueChange={setSelectedTokenValue}
-        disabled={isProcessing || tokenOptions.length === 0}
-        isLoading={isLoadingTokens && !providedTokens}
-      />
-      {!isLoadingTokens && tokenOptions.length === 0 ? (
-        <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
-          No tokens available for this app. Update supported tokens to enable
-          withdrawals.
-        </p>
-      ) : null}
+    <>
+      <form className="flex flex-col" onSubmit={handleSubmit}>
+        <TokenSelect
+          tokens={tokenOptions}
+          value={selectedTokenValue}
+          onValueChange={setSelectedTokenValue}
+          disabled={isSubmitProcessing || tokenOptions.length === 0}
+          isLoading={isLoadingTokens && !providedTokens}
+        />
+        {!isLoadingTokens && tokenOptions.length === 0 ? (
+          <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
+            No tokens available for this app. Update supported tokens to enable
+            withdrawals.
+          </p>
+        ) : null}
 
-      <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-1 flex-col">
+        <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-1 flex-col">
             <input
               id={amountId}
               inputMode="decimal"
               placeholder="0.00"
               value={amount}
-              onChange={(event) => setAmount(event.currentTarget.value)}
+              onChange={handleAmountChange}
               disabled={
-                isProcessing || isLoadingTokens || tokenOptions.length === 0
-              }
-              aria-label={`${displayTokenLabel} amount`}
-              className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
-            />
-            {/* <span className="text-[14px] font-semibold text-[#8C8C8C]">
-              {usdEstimate}
-            </span> */}
+                isSubmitProcessing ||
+                isLoadingTokens ||
+                tokenOptions.length === 0
+                }
+                aria-label={`${displayTokenLabel} amount`}
+                className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
+              />
+              {/* <span className="text-[14px] font-semibold text-[#8C8C8C]">
+                {usdEstimate}
+              </span> */}
+            </div>
+            {activeChains.length > 0 ? (
+              <ChainSelect
+                chains={activeChains}
+                value={selectedChainId}
+                onValueChange={setSelectedChainId}
+                disabled={isSubmitProcessing || activeChains.length === 0}
+                isLoading={isLoadingTokens && !providedTokens}
+              />
+            ) : null}
           </div>
-          {activeChains.length > 0 ? (
-            <ChainSelect
-              chains={activeChains}
-              value={selectedChainId}
-              onValueChange={setSelectedChainId}
-              disabled={isProcessing || activeChains.length === 0}
-              isLoading={isLoadingTokens && !providedTokens}
-            />
-          ) : null}
-        </div>
-        <div className="mt-3 flex items-center justify-between text-[12px] font-semibold text-white">
-          <span>Balance:</span>
-          <div className="flex items-center gap-2">
-            {isBalanceLoading ? (
-              <span
-                aria-label="Loading balance"
-                className="flex h-4 w-4 items-center justify-center"
+          <div className="mt-3 flex items-center justify-between text-[12px] font-semibold text-white">
+            <span>Balance:</span>
+            <div className="flex items-center gap-2">
+              {isBalanceLoading ? (
+                <span
+                  aria-label="Loading balance"
+                  className="flex h-4 w-4 items-center justify-center"
+                >
+                  <span className="h-full w-full animate-spin rounded-full border-2 border-white/40 border-t-transparent" />
+                </span>
+              ) : (
+                <span>{balanceDisplayText}</span>
+              )}
+              <button
+                type="button"
+                className="text-[12px] font-semibold bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent"
+                onClick={handleMaxClick}
               >
-                <span className="h-full w-full animate-spin rounded-full border-2 border-white/40 border-t-transparent" />
-              </span>
-            ) : (
-              <span>{`${balanceDisplay} ${balanceUnitLabel}`}</span>
-            )}
-            <button
-              type="button"
-              className="text-[12px] font-semibold bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent"
-              onClick={handleMaxClick}
-            >
-              Max
-            </button>
+                Max
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {tokensError ? (
-        <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
-          Failed to load assets. Please try again.
-        </p>
+        {tokensError ? (
+          <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            Failed to load assets. Please try again.
+          </p>
+        ) : null}
+        {withdrawBalancesError ? (
+          <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            Failed to load balances. Please try again.
+          </p>
+        ) : null}
+        {requestError ? (
+          <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            {requestError}
+          </p>
+        ) : null}
+
+        <div className="mb-[16px] flex h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
+          <div className="flex items-center justify-between">
+            <span className="text-[#707070]">Withdrawable amount</span>
+            <span>{withdrawableDisplayText}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#707070]">Transaction fee</span>
+            <span>{transactionFeeDisplayText}</span>
+          </div>
+        </div>
+
+        <Button
+          type="submit"
+          disabled={buttonDisabled}
+          className="h-auto cursor-pointer rounded-md bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] px-6 py-3 text-[20px] font-extrabold text-[#121212] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(51,252,0,0.35)] hover:brightness-105 active:translate-y-0 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
+        >
+          {buttonLabel}
+        </Button>
+      </form>
+      {toastMessage ? (
+        <div className="fixed bottom-6 left-1/2 z-50 w-auto -translate-x-1/2 rounded-md bg-white px-4 py-2 text-[12px] font-semibold text-[#121212] shadow-lg">
+          {toastMessage}
+        </div>
       ) : null}
-
-      <div className="mb-[16px] flex h-[72px] flex-col gap-3 text-[12px] font-semibold text-white">
-        <div className="flex items-center justify-between">
-          <span className="text-[#707070]">Withdrawable amount</span>
-          <span>{balanceDisplay}</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[#707070]">Transaction fee</span>
-          <span>{`0.00 ${displayTokenLabel} (0.00 USD)`}</span>
-        </div>
-      </div>
-
-      <Button
-        type="submit"
-        disabled={buttonDisabled}
-        className="h-auto cursor-pointer rounded-md bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] px-6 py-3 text-[20px] font-extrabold text-[#121212] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(51,252,0,0.35)] hover:brightness-105 active:translate-y-0 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
-      >
-        {buttonLabel}
-      </Button>
-    </form>
+    </>
   );
+}
+
+function collectTokenSymbolKeys(token?: TokenWithChains): string[] {
+  if (!token) {
+    return [];
+  }
+
+  const keys: string[] = [];
+  const seen = new Set<string>();
+
+  const push = (value?: string) => {
+    const key = createSymbolKey(value);
+    if (!key || seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    keys.push(key);
+  };
+
+  push(token.tokenSymbol);
+  push(token.label);
+  if (token.value && !token.value.toLowerCase().startsWith("0x")) {
+    push(token.value);
+  }
+  token.chains?.forEach((chain) => {
+    push(chain.tokenSymbol);
+  });
+
+  return keys;
+}
+
+function createSymbolKey(value?: string): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+  return trimmed.toLowerCase();
+}
+
+function symbolsEqual(a?: string, b?: string): boolean {
+  const keyA = createSymbolKey(a);
+  const keyB = createSymbolKey(b);
+  if (!keyA || !keyB) {
+    return false;
+  }
+  return keyA === keyB;
+}
+
+function alignAmountDecimals(
+  amount: bigint,
+  fromDecimals: number,
+  toDecimals: number
+): bigint {
+  if (fromDecimals === toDecimals) {
+    return amount;
+  }
+
+  if (fromDecimals < toDecimals) {
+    const diff = BigInt(toDecimals - fromDecimals);
+    return amount * 10n ** diff;
+  }
+
+  const diff = BigInt(fromDecimals - toDecimals);
+  if (diff === 0n) {
+    return amount;
+  }
+  return amount / 10n ** diff;
+}
+
+function formatAmountWithDecimals(value: bigint, decimals: number): string {
+  try {
+    return formatUnits(value, decimals);
+  } catch {
+    return "0";
+  }
+}
+
+function resolveTokenDecimals(
+  token: TokenWithChains | undefined,
+  chain: SupportedChain | undefined,
+  balance: WithdrawTokenBalance | undefined
+): number {
+  const candidates = [
+    balance?.tokenDecimals,
+    token?.decimals,
+    chain?.decimals,
+  ];
+  for (const candidate of candidates) {
+    if (
+      typeof candidate === "number" &&
+      Number.isFinite(candidate) &&
+      candidate >= 0
+    ) {
+      return candidate;
+    }
+  }
+  return 18;
+}
+
+function resolveTokenSymbol(
+  token: TokenWithChains | undefined,
+  balance: WithdrawTokenBalance | undefined,
+  fallback: string
+): string | null {
+  const candidates = [
+    balance?.tokenSymbol,
+    token?.tokenSymbol,
+    token?.label,
+    fallback,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim() !== "") {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+function getNumericChainId(chain: SupportedChain | undefined): number | null {
+  if (!chain) {
+    return null;
+  }
+  const { chainId } = chain;
+  if (typeof chainId === "number" && Number.isFinite(chainId)) {
+    return chainId;
+  }
+  return null;
+}
+
+function resolveVaultChainId(value: number | undefined): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  return null;
 }

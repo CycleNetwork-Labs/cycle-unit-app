@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { useAccountModal, useConnectModal } from "@rainbow-me/rainbowkit";
+import { useState } from "react";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 import clsx from "clsx";
 import { useAccount } from "wagmi";
 
@@ -27,9 +27,7 @@ export function AdminLoginButton({
   showStatus = false,
   variant = "light",
 }: AdminLoginButtonProps) {
-  const { address, isConnected, status } = useAccount();
-  const { openConnectModal } = useConnectModal();
-  const { openAccountModal } = useAccountModal();
+  const { status } = useAccount();
   const {
     isAuthenticated,
     isLoggingIn,
@@ -39,82 +37,108 @@ export function AdminLoginButton({
   } = useAdminAuth();
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleClick = useCallback(async () => {
-    setLocalError(null);
-
-    try {
-      if (!isConnected) {
-        if (openConnectModal) {
-          openConnectModal();
-          return;
-        }
-        throw new Error(
-          "Wallet modal is unavailable. Install a compatible wallet to continue."
-        );
-      }
-
-      if (isAuthenticated) {
-        if (openAccountModal) {
-          openAccountModal();
-          return;
-        }
-        setLocalError(
-          "Account controls are unavailable. Try reconnecting your wallet."
-        );
-        return;
-      }
-
-      await login();
-    } catch (error) {
-      setLocalError(extractErrorMessage(error));
-    }
-  }, [isAuthenticated, isConnected, login, openAccountModal, openConnectModal]);
-
-  const buttonLabel = useMemo(() => {
-    if (!isConnected) {
-      return status === "connecting" ? "Connecting..." : "Connect Wallet";
-    }
-    if (isLoggingIn) {
-      return "Signing...";
-    }
-    if (isAuthenticated) {
-      const walletLabel =
-        session?.walletAddress ?? address ?? "Wallet Connected";
-      return formatWalletAddress(walletLabel);
-    }
-    return "Login";
-  }, [
-    address,
-    isAuthenticated,
-    isConnected,
-    isLoggingIn,
-    session,
-    status,
-  ]);
-
-  const disabled = status === "connecting" || isLoggingIn;
   const statusMessage = localError ?? loginError;
   const variantClass = VARIANT_CLASS_MAP[variant];
 
   return (
-    <div className="flex flex-col items-center">
-      <button
-        type="button"
-        className={clsx(BASE_BUTTON_CLASS, variantClass, className)}
-        onClick={handleClick}
-        disabled={disabled}
-        title={
-          isAuthenticated
-            ? "Manage your connected wallet."
-            : undefined
+    <ConnectButton.Custom>
+      {({
+        account,
+        chain,
+        openAccountModal,
+        openConnectModal,
+        authenticationStatus,
+        mounted,
+      }) => {
+        const ready =
+          mounted && authenticationStatus !== "loading";
+        const connected =
+          ready &&
+          account &&
+          chain &&
+          (!authenticationStatus || authenticationStatus === "authenticated");
+
+        const walletLabel = session?.walletAddress ?? account?.address;
+
+        let buttonLabel: string;
+        if (!ready) {
+          buttonLabel = "Loading…";
+        } else if (!connected) {
+          buttonLabel = status === "connecting" ? "Connecting..." : "Connect Wallet";
+        } else if (isLoggingIn) {
+          buttonLabel = "Signing...";
+        } else if (isAuthenticated) {
+          buttonLabel = formatWalletAddress(walletLabel ?? "Wallet Connected");
+        } else {
+          buttonLabel = "Login";
         }
-      >
-        {buttonLabel}
-      </button>
-      {showStatus && statusMessage && (
-        <p className="mt-2 text-xs font-medium text-red-500">{statusMessage}</p>
-      )}
-    </div>
+
+        const disabled =
+          !ready ||
+          status === "connecting" ||
+          isLoggingIn ||
+          authenticationStatus === "loading";
+
+        const handleClick = async () => {
+          if (!ready) {
+            return;
+          }
+
+          setLocalError(null);
+
+          try {
+            if (!connected) {
+              if (openConnectModal) {
+                openConnectModal();
+                return;
+              }
+              throw new Error(
+                "Wallet modal is unavailable. Install a compatible wallet to continue."
+              );
+            }
+
+            if (!isAuthenticated) {
+              await login();
+              return;
+            }
+
+            if (openAccountModal) {
+              openAccountModal();
+              return;
+            }
+
+            setLocalError(
+              "Account controls are unavailable. Try reconnecting your wallet."
+            );
+          } catch (error) {
+            setLocalError(extractErrorMessage(error));
+          }
+        };
+
+        return (
+          <div className="flex flex-col items-center">
+            <button
+              type="button"
+              className={clsx(BASE_BUTTON_CLASS, variantClass, className)}
+              onClick={handleClick}
+              disabled={disabled}
+              title={
+                connected && isAuthenticated
+                  ? "Manage your connected wallet."
+                  : undefined
+              }
+            >
+              {buttonLabel}
+            </button>
+            {showStatus && statusMessage ? (
+              <p className="mt-2 text-xs font-medium text-red-500">
+                {statusMessage}
+              </p>
+            ) : null}
+          </div>
+        );
+      }}
+    </ConnectButton.Custom>
   );
 }
 

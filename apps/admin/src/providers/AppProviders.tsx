@@ -12,6 +12,7 @@ import {
 
 import { AdminAuthProvider } from "../context/AdminAuthContext";
 import { ToastProvider } from "../context/ToastContext";
+import { resolveAdminApiBaseUrl } from "../lib/env";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
@@ -19,6 +20,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     () => resolveWalletConnectProjectId(),
     []
   );
+  const [apiBaseUrl] = useState(() => resolveAdminApiBaseUrl());
 
   const [resolvedChains, setResolvedChains] = useState<
     readonly [Chain, ...Chain[]]
@@ -33,7 +35,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     let isMounted = true;
     const controller = new AbortController();
 
-    resolveAvailableWagmiChains({ signal: controller.signal })
+    resolveAvailableWagmiChains({
+      signal: controller.signal,
+      baseUrl: apiBaseUrl,
+    })
       .then((chains) => {
         if (!isMounted) {
           return;
@@ -53,7 +58,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       isMounted = false;
       controller.abort();
     };
-  }, [hasResolvedChains]);
+  }, [apiBaseUrl, hasResolvedChains]);
 
   const wagmiConfig = useMemo<Config>(
     () =>
@@ -79,7 +84,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
           appInfo={{ appName: "Cycle Admin" }}
         >
           <ToastProvider>
-            <AdminAuthProvider>{children}</AdminAuthProvider>
+            <AdminAuthProvider apiBaseUrl={apiBaseUrl}>
+              {children}
+            </AdminAuthProvider>
           </ToastProvider>
         </RainbowKitProvider>
       </QueryClientProvider>

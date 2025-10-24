@@ -1,9 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@rainbow-me/rainbowkit/styles.css";
 import { RainbowKitProvider, lightTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,7 +10,7 @@ import {
   FALLBACK_WAGMI_CHAINS,
   createDefaultWagmiConfig,
 } from "../integrations/wagmi/config";
-import { DEFAULT_PRIMARY_CHAIN_ID, type ChainContractsConfig } from "../constants/contracts";
+import { DEFAULT_PRIMARY_CHAIN_ID } from "../constants/contracts";
 import { resolveAvailableWagmiChains } from "../lib/chains";
 import { cn } from "../lib/utils";
 import type {
@@ -31,6 +26,7 @@ export function TransactionLayout({
   availableTabs,
   appId,
   vaultChainId: vaultChainIdProp,
+  apiBaseUrl,
   vaultContract,
   contractConfig,
   tokenSymbol = "ETH",
@@ -56,6 +52,18 @@ export function TransactionLayout({
     readonly [Chain, ...Chain[]]
   >(FALLBACK_WAGMI_CHAINS);
   const [hasResolvedChains, setHasResolvedChains] = useState(false);
+  const previousBaseUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (wagmiConfig) {
+      return;
+    }
+    if (previousBaseUrlRef.current === apiBaseUrl) {
+      return;
+    }
+    previousBaseUrlRef.current = apiBaseUrl;
+    setHasResolvedChains(false);
+  }, [apiBaseUrl, wagmiConfig]);
 
   const resolvedVaultChainId = vaultChainIdProp ?? DEFAULT_PRIMARY_CHAIN_ID;
   const resolvedVaultContract = useMemo(() => {
@@ -76,7 +84,10 @@ export function TransactionLayout({
     let isMounted = true;
     const controller = new AbortController();
 
-    resolveAvailableWagmiChains({ signal: controller.signal })
+    resolveAvailableWagmiChains({
+      signal: controller.signal,
+      baseUrl: apiBaseUrl,
+    })
       .then((chains) => {
         if (!isMounted) {
           return;
@@ -96,7 +107,7 @@ export function TransactionLayout({
       isMounted = false;
       controller.abort();
     };
-  }, [hasResolvedChains, wagmiConfig]);
+  }, [apiBaseUrl, hasResolvedChains, wagmiConfig]);
 
   const derivedConfig = useMemo<Config>(
     () =>
@@ -140,6 +151,7 @@ export function TransactionLayout({
             isWithdrawProcessing={Boolean(isWithdrawProcessing)}
             onTabChange={onTabChange}
             className={className}
+            apiBaseUrl={apiBaseUrl}
           />
         </RainbowKitProvider>
       </QueryClientProvider>
@@ -164,7 +176,10 @@ interface TransactionLayoutInnerProps
     | "isWithdrawProcessing"
     | "onTabChange"
     | "className"
-  > {}
+    | "apiBaseUrl"
+  > {
+  apiBaseUrl: string;
+}
 
 function TransactionLayoutInner({
   defaultTab = "deposit",
@@ -181,6 +196,7 @@ function TransactionLayoutInner({
   isWithdrawProcessing = false,
   onTabChange,
   className,
+  apiBaseUrl,
 }: TransactionLayoutInnerProps) {
   const tabs = useMemo<TransactionTab[]>(() => {
     if (!availableTabs || availableTabs.length === 0) {
@@ -284,6 +300,7 @@ function TransactionLayoutInner({
                   tokens={tokens}
                   isProcessing={isDepositProcessing}
                   onDeposit={onDeposit}
+                  apiBaseUrl={apiBaseUrl}
                 />
               ) : null}
               {activeTab === "withdraw" && tabs.includes("withdraw") ? (
@@ -293,6 +310,8 @@ function TransactionLayoutInner({
                   tokens={tokens}
                   isProcessing={isWithdrawProcessing}
                   onWithdraw={onWithdraw}
+                  vaultChainId={vaultChainId}
+                  apiBaseUrl={apiBaseUrl}
                 />
               ) : null}
             </div>

@@ -1,13 +1,8 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import {
-  fetchAdminAppDetail,
-  updateAdminAppDetail,
-} from "../lib/adminApi";
+import { useMemo } from "react";
+import { fetchAdminAppDetail, updateAdminAppDetail } from "../lib/adminApi";
+import { resolveAdminApiBaseUrl } from "../lib/env";
 import type {
   AdminAppDetail,
   AdminAppDetailEnvelope,
@@ -35,14 +30,10 @@ function toStringOrEmpty(value: unknown): string {
   return "";
 }
 
-function normalizeTokenChain(
-  chain: AdminAppDetailTokenChainRaw | undefined
-):
-  | {
-      id: number;
-      symbol: string;
-    }
-  | null {
+function normalizeTokenChain(chain: AdminAppDetailTokenChainRaw | undefined): {
+  id: number;
+  symbol: string;
+} | null {
   if (!chain || typeof chain !== "object") return null;
   const id = toNumber(chain.chain_id);
   const symbol = toStringOrEmpty(chain.chain_symbol);
@@ -55,7 +46,9 @@ function normalizeTokenChain(
   };
 }
 
-function normalizeToken(token: AdminAppDetailTokenRaw | undefined): AdminAppDetailToken | null {
+function normalizeToken(
+  token: AdminAppDetailTokenRaw | undefined
+): AdminAppDetailToken | null {
   if (!token || typeof token !== "object") return null;
   const id = toNumber(token.token_id);
   const symbol = toStringOrEmpty(token.token_symbol);
@@ -74,7 +67,9 @@ function normalizeToken(token: AdminAppDetailTokenRaw | undefined): AdminAppDeta
   };
 }
 
-function normalizeEnvelope(envelope: AdminAppDetailEnvelope): AdminAppDetail | null {
+function normalizeEnvelope(
+  envelope: AdminAppDetailEnvelope
+): AdminAppDetail | null {
   const data = envelope?.data;
   if (!data || typeof data !== "object") {
     return null;
@@ -86,7 +81,9 @@ function normalizeEnvelope(envelope: AdminAppDetailEnvelope): AdminAppDetail | n
   const tokenListRaw = (data as Record<string, unknown>).token_list;
 
   const managers = Array.isArray(managersRaw)
-    ? managersRaw.map((value) => toStringOrEmpty(value)).filter((value) => value.length > 0)
+    ? managersRaw
+        .map((value) => toStringOrEmpty(value))
+        .filter((value) => value.length > 0)
     : [];
 
   const tokensRaw = Array.isArray(tokenListRaw) ? tokenListRaw : [];
@@ -119,6 +116,7 @@ export function useAdminAppDetail() {
   const { isAuthenticated, session, logout } = useAdminAuth();
   const token = session?.jwt ?? null;
   const queryClient = useQueryClient();
+  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
 
   const query = useQuery<AdminAppDetail | null>({
     queryKey: ADMIN_APP_DETAIL_QUERY_KEY,
@@ -129,7 +127,10 @@ export function useAdminAppDetail() {
         throw new Error("Missing authentication token.");
       }
       try {
-        const envelope = await fetchAdminAppDetail({ token });
+        const envelope = await fetchAdminAppDetail({
+          token,
+          baseUrl: apiBaseUrl,
+        });
         const code = resolveEnvelopeCode(envelope);
         if (code !== 0) {
           throw new Error(
@@ -156,6 +157,7 @@ export function useAdminAppDetail() {
         const envelope = await updateAdminAppDetail({
           data: payload,
           token,
+          baseUrl: apiBaseUrl,
         });
         const code = resolveEnvelopeCode(envelope);
         if (code !== 0) {

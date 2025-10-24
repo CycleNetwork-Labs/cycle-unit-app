@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAccount, useSignTypedData } from "wagmi";
+import { resolveAdminApiBaseUrl } from "../lib/env";
 
 import {
   ADMIN_CHAIN_ID,
@@ -30,9 +31,21 @@ export const AdminAuthContext = createContext<AdminAuthContextValue | null>(
   null
 );
 
-export function AdminAuthProvider({ children }: { children: ReactNode }) {
+interface AdminAuthProviderProps {
+  children: ReactNode;
+  apiBaseUrl?: string;
+}
+
+export function AdminAuthProvider({
+  children,
+  apiBaseUrl,
+}: AdminAuthProviderProps) {
   const { address, isConnected } = useAccount();
   const { signTypedDataAsync } = useSignTypedData();
+  const resolvedApiBaseUrl = useMemo(
+    () => apiBaseUrl ?? resolveAdminApiBaseUrl(),
+    [apiBaseUrl]
+  );
 
   const [session, setSession] = useState<AdminSession | null>(() =>
     loadStoredSession()
@@ -84,6 +97,13 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [address, session]);
 
+  useEffect(() => {
+    if (!isConnected && session) {
+      setSession(null);
+      setLoginError(null);
+    }
+  }, [isConnected, session]);
+
   const login = useCallback(async () => {
     if (!isConnected || !address) {
       const message = "Connect your wallet before logging in.";
@@ -97,19 +117,32 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
     try {
       const timestamp = Math.floor(Date.now() / 1000);
+      const loginTypedDomain = {
+        name: LOGIN_DOMAIN_NAME,
+        version: LOGIN_DOMAIN_VERSION,
+        chainId: BigInt(ADMIN_CHAIN_ID),
+        verifyingContract: LOGIN_VERIFIER_CONTRACT,
+      } as const;
+      const loginTypedMessage = {
+        chain_id: BigInt(ADMIN_CHAIN_ID),
+        timestamp: BigInt(timestamp),
+      } as const;
+
+      if (process.env.NODE_ENV !== "production") {
+        // eslint-disable-next-line no-console
+        console.log("[AdminLogin] Signing payload", {
+          domain: loginTypedDomain,
+          types: LOGIN_TYPED_DATA_TYPES,
+          primaryType: "Login",
+          message: loginTypedMessage,
+        });
+      }
+
       const signature = await signTypedDataAsync({
-        domain: {
-          name: LOGIN_DOMAIN_NAME,
-          version: LOGIN_DOMAIN_VERSION,
-          chainId: BigInt(ADMIN_CHAIN_ID),
-          verifyingContract: LOGIN_VERIFIER_CONTRACT,
-        },
+        domain: loginTypedDomain,
         types: LOGIN_TYPED_DATA_TYPES,
         primaryType: "Login",
-        message: {
-          chain_id: BigInt(ADMIN_CHAIN_ID),
-          timestamp: BigInt(timestamp),
-        },
+        message: loginTypedMessage,
       });
 
       const response = await requestAdminLogin({
@@ -117,6 +150,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         timestamp,
         walletAddress: normalizedAddress,
         signature,
+        baseUrl: resolvedApiBaseUrl,
       });
 
       const jwtCandidate = response?.data?.jwt ?? response?.data?.token;
@@ -150,7 +184,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoggingIn(false);
     }
-  }, [address, isConnected, signTypedDataAsync]);
+  }, [address, resolvedApiBaseUrl, isConnected, signTypedDataAsync]);
 
   const logout = useCallback(() => {
     setSession(null);
@@ -264,7 +298,8 @@ function resolveSessionExpiry(params: {
   jwt: string;
 }): number | undefined {
   const { response, jwt } = params;
-  const expiresAtResponse = (response?.data as { expires_at?: unknown })?.expires_at;
+  const expiresAtResponse = (response?.data as { expires_at?: unknown })
+    ?.expires_at;
   const expiresAtNumber = normalizeExpiryValue(expiresAtResponse);
   if (expiresAtNumber !== undefined) {
     return expiresAtNumber;
@@ -310,8 +345,8 @@ function decodeBase64Url(value: string): string {
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
   const globalAtob =
     typeof globalThis !== "undefined" &&
-    typeof (globalThis as unknown as { atob?: (value: string) => string }).atob ===
-      "function"
+    typeof (globalThis as unknown as { atob?: (value: string) => string })
+      .atob === "function"
       ? (globalThis as unknown as { atob: (value: string) => string }).atob
       : undefined;
   if (globalAtob) {
@@ -319,7 +354,16 @@ function decodeBase64Url(value: string): string {
   }
   const globalBuffer =
     typeof globalThis !== "undefined" &&
-    (globalThis as unknown as { Buffer?: { from?: (input: string, encoding: string) => { toString: (encoding: string) => string } } }).Buffer;
+    (
+      globalThis as unknown as {
+        Buffer?: {
+          from?: (
+            input: string,
+            encoding: string
+          ) => { toString: (encoding: string) => string };
+        };
+      }
+    ).Buffer;
   if (globalBuffer && typeof globalBuffer.from === "function") {
     return globalBuffer.from(padded, "base64").toString("binary");
   }
@@ -327,7 +371,10 @@ function decodeBase64Url(value: string): string {
 }
 
 function isSessionExpired(session: AdminSession): boolean {
-  if (typeof session.expiresAt !== "number" || Number.isNaN(session.expiresAt)) {
+  if (
+    typeof session.expiresAt !== "number" ||
+    Number.isNaN(session.expiresAt)
+  ) {
     return false;
   }
   const nowSeconds = Math.floor(Date.now() / 1000);

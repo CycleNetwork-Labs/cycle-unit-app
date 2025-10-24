@@ -15,3 +15,14 @@ export function isPositiveNumber(value: string): boolean {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0;
 }
+
+/**
+ * Returns true when the provided string is a valid decimal input.
+ * Accepts digits with an optional single decimal point.
+ */
+export function isValidDecimalInput(value: string): boolean {
+  if (value === "") {
+    return true;
+  }
+  return /^\d*(?:\.\d*)?$/.test(value);
+}

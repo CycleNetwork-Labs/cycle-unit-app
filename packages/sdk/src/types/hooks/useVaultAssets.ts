@@ -2,6 +2,7 @@ import type { TokenWithChains } from "../../types/token";
 
 export interface UseVaultAssetsOptions {
   enabled?: boolean;
+  baseUrl: string;
 }
 
 export interface UseVaultAssetsResult {

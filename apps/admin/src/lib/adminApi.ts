@@ -1,10 +1,7 @@
-import {
-  API_URL_ENV_KEY,
-  DEFAULT_API_BASE_URL,
-  createHttpClient,
-} from "cycle-unit";
+import { createHttpClient } from "cycle-unit";
 
 import { LOGIN_API_PATH } from "../constants/auth";
+import { resolveAdminApiBaseUrl } from "./env";
 import type {
   AdminAppInfoEnvelope,
   AdminAppDetailEnvelope,
@@ -15,47 +12,35 @@ import type {
 } from "../types/app";
 import type { LoginRequest, LoginResponseEnvelope } from "../types/auth";
 
-const envBaseUrl = resolveBaseUrl();
-
-const adminApiClient = createHttpClient({
-  baseUrl: envBaseUrl ?? DEFAULT_API_BASE_URL,
-});
+const clientCache = new Map<string, ReturnType<typeof createHttpClient>>();
 
 let authToken: string | null = null;
 
-function resolveBaseUrl(): string | undefined {
-  if (typeof import.meta === "undefined" || !import.meta.env) {
-    return undefined;
+function getAdminApiClient(baseUrl?: string) {
+  const resolved = baseUrl ?? resolveAdminApiBaseUrl();
+  let client = clientCache.get(resolved);
+  if (!client) {
+    client = createHttpClient({ baseUrl: resolved });
+    clientCache.set(resolved, client);
   }
-  const env = import.meta.env as Record<string, string | undefined>;
-  const candidateKeys = [
-    "VITE_ADMIN_API_URL",
-    "VITE_CYCLE_API_URL",
-    `VITE_${API_URL_ENV_KEY}`,
-    `NEXT_PUBLIC_${API_URL_ENV_KEY}`,
-    API_URL_ENV_KEY,
-  ];
+  return { client, baseUrl: resolved } as const;
+}
 
-  for (const key of candidateKeys) {
-    const value = env[key];
-    if (typeof value === "string" && value.trim().length > 0) {
-      return value.trim();
-    }
-  }
-
-  return undefined;
+interface AdminRequestContext {
+  baseUrl?: string;
 }
 
 export async function requestAdminLogin(
-  params: LoginRequest
+  params: LoginRequest & AdminRequestContext
 ): Promise<LoginResponseEnvelope> {
-  const response = await adminApiClient.post(LOGIN_API_PATH, {
+  const { client } = getAdminApiClient(params.baseUrl);
+  const response = await client.post(LOGIN_API_PATH, {
     chain_id: params.chainId,
     timestamp: params.timestamp,
     wallet_address: params.walletAddress,
     signature: params.signature,
   });
-  return adminApiClient.json<LoginResponseEnvelope>(response);
+  return client.json<LoginResponseEnvelope>(response);
 }
 
 export function setAdminAuthToken(token: string | null) {
@@ -78,52 +63,60 @@ export async function fetchAdminAppInfo(
   params: {
     token?: string;
     signal?: AbortSignal;
+    baseUrl?: string;
   } = {}
 ): Promise<AdminAppInfoEnvelope> {
+  const { client } = getAdminApiClient(params.baseUrl);
   const headers = buildAdminAuthHeaders(params.token);
-  const response = await adminApiClient.get("/v5/app/info", {
+  const response = await client.get("/v5/app/info", {
     headers,
     signal: params.signal,
   });
-  return adminApiClient.json<AdminAppInfoEnvelope>(response);
+  return client.json<AdminAppInfoEnvelope>(response);
 }
 
 export async function updateAdminAppInfo(params: {
   data: AdminAppUpdateRequest;
   token?: string;
+  baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<AdminAppInfoEnvelope> {
+  const { client } = getAdminApiClient(params.baseUrl);
   const headers = buildAdminAuthHeaders(params.token);
-  const response = await adminApiClient.post(
+  const response = await client.post(
     "/v5/app/update_info",
-    params.data,
+    params.data as unknown as Record<string, unknown>,
     {
       headers,
       signal: params.signal,
     }
   );
-  return adminApiClient.json<AdminAppInfoEnvelope>(response);
+  return client.json<AdminAppInfoEnvelope>(response);
 }
 
 export async function fetchAdminAppDetail(
   params: {
     token?: string;
+    baseUrl?: string;
     signal?: AbortSignal;
   } = {}
 ): Promise<AdminAppDetailEnvelope> {
+  const { client } = getAdminApiClient(params.baseUrl);
   const headers = buildAdminAuthHeaders(params.token);
-  const response = await adminApiClient.get("/v5/app/detail", {
+  const response = await client.get("/v5/app/detail", {
     headers,
     signal: params.signal,
   });
-  return adminApiClient.json<AdminAppDetailEnvelope>(response);
+  return client.json<AdminAppDetailEnvelope>(response);
 }
 
 export async function updateAdminAppDetail(params: {
   data: AdminAppDetailUpdateRequest;
   token?: string;
+  baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<AdminAppDetailEnvelope> {
+  const { client } = getAdminApiClient(params.baseUrl);
   const headers = buildAdminAuthHeaders(params.token);
   const parsedAppId = Number(params.data.appId);
   const appIdValue = Number.isFinite(parsedAppId)
@@ -134,22 +127,28 @@ export async function updateAdminAppDetail(params: {
     managers: params.data.managers,
     tokens: params.data.tokens,
   };
-  const response = await adminApiClient.post("/v5/app/update_detail", payload, {
+  const response = await client.post("/v5/app/update_detail", payload, {
     headers,
     signal: params.signal,
   });
-  return adminApiClient.json<AdminAppDetailEnvelope>(response);
+  return client.json<AdminAppDetailEnvelope>(response);
 }
 
 export async function createAdminApp(params: {
   data: AdminAppCreateRequest;
   token?: string;
+  baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<AdminAppCreateEnvelope> {
+  const { client } = getAdminApiClient(params.baseUrl);
   const headers = buildAdminAuthHeaders(params.token);
-  const response = await adminApiClient.post("/v5/app/create", params.data, {
-    headers,
-    signal: params.signal,
-  });
-  return adminApiClient.json<AdminAppCreateEnvelope>(response);
+  const response = await client.post(
+    "/v5/app/create",
+    params.data as unknown as Record<string, unknown>,
+    {
+      headers,
+      signal: params.signal,
+    }
+  );
+  return client.json<AdminAppCreateEnvelope>(response);
 }

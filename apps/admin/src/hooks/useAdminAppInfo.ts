@@ -1,17 +1,9 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import {
-  fetchAdminAppInfo,
-  updateAdminAppInfo,
-} from "../lib/adminApi";
-import type {
-  AdminAppInfo,
-  AdminAppUpdateRequest,
-} from "../types/app";
+import { fetchAdminAppInfo, updateAdminAppInfo } from "../lib/adminApi";
+import { resolveAdminApiBaseUrl } from "../lib/env";
+import type { AdminAppInfo, AdminAppUpdateRequest } from "../types/app";
 import {
   APP_INFO_NOT_FOUND_CODE,
   AdminAppInfoMissingError,
@@ -39,7 +31,11 @@ function normalizeAdminAppInfo(data: unknown): AdminAppInfo | null {
     record.organisation ?? record.organization ?? record.org_name;
   const appName = record.app_name ?? record.appName ?? record.name;
 
-  if (appId === undefined && appName === undefined && organisation === undefined) {
+  if (
+    appId === undefined &&
+    appName === undefined &&
+    organisation === undefined
+  ) {
     return null;
   }
 
@@ -67,6 +63,7 @@ export function useAdminAppInfo({ enabled }: { enabled?: boolean } = {}) {
   const { session, isAuthenticated, logout } = useAdminAuth();
   const token = session?.jwt ?? null;
   const queryClient = useQueryClient();
+  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
 
   const query = useQuery<AdminAppInfo | null>({
     queryKey: ADMIN_APP_INFO_QUERY_KEY,
@@ -83,7 +80,10 @@ export function useAdminAppInfo({ enabled }: { enabled?: boolean } = {}) {
         throw new Error("Missing authentication token.");
       }
       try {
-        const envelope = await fetchAdminAppInfo({ token });
+        const envelope = await fetchAdminAppInfo({
+          token,
+          baseUrl: apiBaseUrl,
+        });
         const code = resolveEnvelopeCode(envelope);
 
         if (code === APP_INFO_NOT_FOUND_CODE) {
@@ -116,6 +116,7 @@ export function useAdminAppInfo({ enabled }: { enabled?: boolean } = {}) {
         const envelope = await updateAdminAppInfo({
           data: payload,
           token,
+          baseUrl: apiBaseUrl,
         });
         const code = resolveEnvelopeCode(envelope);
         if (code !== 0) {
@@ -153,8 +154,7 @@ export function useAdminAppInfo({ enabled }: { enabled?: boolean } = {}) {
     },
   });
 
-  const isMissingAppInfo =
-    query.error instanceof AdminAppInfoMissingError;
+  const isMissingAppInfo = query.error instanceof AdminAppInfoMissingError;
 
   const isQueryLoading =
     query.status === "pending" || query.fetchStatus === "fetching";

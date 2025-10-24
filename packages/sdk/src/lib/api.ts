@@ -1,39 +1,44 @@
-import { DEFAULT_API_BASE_URL, API_URL_ENV_KEY } from "./constants";
-import { createHttpClient } from "./http";
+import { createHttpClient, type JsonBody } from "./http";
+import type { TokenWithChains } from "../types/token";
+import { isAddress } from "viem";
 import type {
   CommonChainDto,
   CommonChainsEnvelope,
   VaultAssetChainDto,
   VaultAssetDto,
   VaultAssetsEnvelope,
+  WithdrawBalanceDto,
+  WithdrawBalanceEnvelope,
+  WithdrawBalanceItem,
+  WithdrawRequestPayloadDto,
+  WithdrawRequestResponseDto,
 } from "../types/api";
-import type { TokenWithChains } from "../types/token";
-import { isAddress } from "viem";
 
-const envBaseUrl =
-  typeof process !== "undefined" && typeof process.env === "object"
-    ? process.env[API_URL_ENV_KEY] ??
-      process.env[`NEXT_PUBLIC_${API_URL_ENV_KEY}`] ??
-      process.env[`VITE_${API_URL_ENV_KEY}`]
-    : undefined;
-
-const resolvedBaseUrl = envBaseUrl ?? DEFAULT_API_BASE_URL;
-
-const apiClient = createHttpClient({
-  baseUrl: resolvedBaseUrl,
-});
+const clientCache = new Map<string, ReturnType<typeof createHttpClient>>();
 
 const EMPTY_TOKEN_LIST: TokenWithChains[] = [];
+const EMPTY_WITHDRAW_BALANCE_LIST: WithdrawBalanceItem[] = [];
+
+function getClient(baseUrl: string) {
+  let client = clientCache.get(baseUrl);
+  if (!client) {
+    client = createHttpClient({ baseUrl });
+    clientCache.set(baseUrl, client);
+  }
+  return { client, baseUrl } as const;
+}
 
 export async function fetchVaultAssets(params: {
   vault: string;
+  baseUrl: string;
   signal?: AbortSignal;
 }): Promise<TokenWithChains[]> {
-  const { vault, signal } = params;
+  const { vault, signal, baseUrl } = params;
   if (!vault) {
     return [];
   }
   return fetchAssets({
+    baseUrl,
     query: new URLSearchParams({ vault }),
     signal,
   });
@@ -41,40 +46,94 @@ export async function fetchVaultAssets(params: {
 
 export async function fetchAppAssets(params: {
   appId: string;
+  baseUrl: string;
   signal?: AbortSignal;
 }): Promise<TokenWithChains[]> {
-  const { appId, signal } = params;
+  const { appId, signal, baseUrl } = params;
   if (!appId) {
     return [];
   }
   return fetchAssets({
+    baseUrl,
     query: new URLSearchParams({ app_id: appId }),
     signal,
   });
 }
 
-export async function fetchCommonChains(
-  params: {
-    signal?: AbortSignal;
-  } = {}
-): Promise<CommonChainDto[]> {
-  const response = await apiClient.get("/v5/common/chains", {
+export async function fetchWithdrawBalances(params: {
+  userAddress: string;
+  baseUrl: string;
+  signal?: AbortSignal;
+}): Promise<WithdrawBalanceItem[]> {
+  const { userAddress, signal, baseUrl } = params;
+  const trimmedAddress = userAddress?.trim();
+  if (!trimmedAddress) {
+    return EMPTY_WITHDRAW_BALANCE_LIST;
+  }
+
+  const query = new URLSearchParams({ userAddress: trimmedAddress });
+  const { client } = getClient(baseUrl);
+  const response = await client.get(`/v5/mock/balance?${query.toString()}`, {
+    signal,
+  });
+
+  const payload = await client.json<WithdrawBalanceEnvelope>(response);
+  const rawBalances = extractWithdrawBalanceList(payload);
+  if (!rawBalances.length) {
+    return EMPTY_WITHDRAW_BALANCE_LIST;
+  }
+
+  return rawBalances
+    .map((balance) => normalizeWithdrawBalance(balance))
+    .filter((balance): balance is WithdrawBalanceItem => balance !== null);
+}
+
+export async function fetchCommonChains(params: {
+  baseUrl: string;
+  signal?: AbortSignal;
+}): Promise<CommonChainDto[]> {
+  const { client } = getClient(params.baseUrl);
+  const response = await client.get("/v5/common/chains", {
     signal: params.signal,
   });
-  const payload = await apiClient.json<CommonChainsEnvelope>(response);
+  const payload = await client.json<CommonChainsEnvelope>(response);
   return normalizeCommonChains(payload);
 }
 
-export async function fetchCommonChainIds(
-  params: {
-    signal?: AbortSignal;
-  } = {}
-): Promise<number[]> {
+export async function fetchCommonChainIds(params: {
+  baseUrl: string;
+  signal?: AbortSignal;
+}): Promise<number[]> {
   const chains = await fetchCommonChains(params);
   const ids = chains
     .map((chain) => parseChainId(chain?.chain_id))
     .filter((id): id is number => id !== null);
   return Array.from(new Set(ids));
+}
+
+export async function submitWithdrawRequest(params: {
+  payload: WithdrawRequestPayloadDto;
+  baseUrl: string;
+  signal?: AbortSignal;
+}): Promise<WithdrawRequestResponseDto> {
+  const { payload, signal, baseUrl } = params;
+  const requestBody: JsonBody = {
+    userAddress: payload.userAddress,
+    message: {
+      tokenSymbol: payload.message.tokenSymbol,
+      amount: payload.message.amount,
+      destinationChainId: payload.message.destinationChainId,
+      chainId: payload.message.chainId,
+      timestamp: payload.message.timestamp,
+    },
+    signature: payload.signature,
+  };
+  const { client } = getClient(baseUrl);
+  const response = await client.post("/v5/mock/withdraw", requestBody, {
+    signal,
+  });
+  const raw = await client.json<WithdrawRequestResponseDto>(response);
+  return normalizeWithdrawResponse(raw);
 }
 
 function normalizeVaultAssets(
@@ -127,6 +186,127 @@ function extractAssetList(
   }
 
   return undefined;
+}
+
+function extractWithdrawBalanceList(
+  payload: WithdrawBalanceEnvelope | undefined
+): WithdrawBalanceDto[] {
+  if (!payload) {
+    return [];
+  }
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (Array.isArray(payload.data)) {
+    return payload.data;
+  }
+
+  if (Array.isArray(payload.balances)) {
+    return payload.balances;
+  }
+
+  if (Array.isArray(payload.result)) {
+    return payload.result;
+  }
+
+  const nestedData = payload.data;
+  if (nestedData && typeof nestedData === "object") {
+    const { list, items, balances, result, data } = nestedData as {
+      list?: WithdrawBalanceDto[];
+      items?: WithdrawBalanceDto[];
+      balances?: WithdrawBalanceDto[];
+      result?: WithdrawBalanceDto[];
+      data?: WithdrawBalanceDto[];
+    };
+
+    if (Array.isArray(list)) {
+      return list;
+    }
+    if (Array.isArray(items)) {
+      return items;
+    }
+    if (Array.isArray(balances)) {
+      return balances;
+    }
+    if (Array.isArray(result)) {
+      return result;
+    }
+    if (Array.isArray(data)) {
+      return data;
+    }
+  }
+
+  return [];
+}
+
+function normalizeWithdrawBalance(
+  balance: WithdrawBalanceDto | undefined
+): WithdrawBalanceItem | null {
+  if (!balance) {
+    return null;
+  }
+
+  const tokenSymbol = sanitizeSymbol(balance.tokenSymbol);
+  const feeSymbol = sanitizeSymbol(balance.feeSymbol);
+
+  if (!tokenSymbol || !feeSymbol) {
+    return null;
+  }
+
+  const tokenDecimals = sanitizeDecimals(balance.tokenDecimals);
+  const feeDecimals = sanitizeDecimals(balance.feeDecimals);
+
+  const tokenAmount = sanitizeAmount(balance.tokenAmount);
+  const feeAmount = sanitizeAmount(balance.feeAmount);
+
+  if (tokenAmount === null || feeAmount === null) {
+    return null;
+  }
+
+  return {
+    tokenSymbol,
+    tokenDecimals,
+    tokenAmount,
+    feeSymbol,
+    feeDecimals,
+    feeAmount,
+  };
+}
+
+function normalizeWithdrawResponse(
+  payload: WithdrawRequestResponseDto | undefined
+): WithdrawRequestResponseDto {
+  if (!payload) {
+    return {
+      code: 1,
+      message: "Unknown response",
+      data: undefined,
+    };
+  }
+
+  const code =
+    typeof payload.code === "number"
+      ? payload.code
+      : Number(payload.code ?? NaN);
+  const normalizedCode = Number.isFinite(code) ? code : 1;
+
+  const message =
+    typeof payload.message === "string" && payload.message.trim() !== ""
+      ? payload.message
+      : "Unknown response";
+
+  const data =
+    typeof payload.data === "string" && payload.data.trim() !== ""
+      ? payload.data
+      : undefined;
+
+  return {
+    code: normalizedCode,
+    message,
+    data,
+  };
 }
 
 function mapAssetToToken(
@@ -323,6 +503,53 @@ function mapChainDto(
   };
 }
 
+function sanitizeSymbol(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+  return trimmed;
+}
+
+function sanitizeDecimals(value: unknown): number {
+  const parsed = parseOptionalNumber(value);
+  if (parsed === undefined || Number.isNaN(parsed)) {
+    return 18;
+  }
+  const normalized = Math.floor(parsed);
+  if (!Number.isFinite(normalized) || normalized < 0) {
+    return 18;
+  }
+  return normalized;
+}
+
+function sanitizeAmount(value: unknown): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+    try {
+      return BigInt(trimmed).toString();
+    } catch {
+      return null;
+    }
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      return null;
+    }
+    return Math.trunc(value).toString();
+  }
+  if (typeof value === "bigint") {
+    return value.toString();
+  }
+  return null;
+}
+
 function parseOptionalNumber(value: unknown): number | undefined {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : undefined;
@@ -368,17 +595,16 @@ function sanitizeSlug(value: string): string {
 }
 
 async function fetchAssets(params: {
+  baseUrl: string;
   query: URLSearchParams;
   signal?: AbortSignal;
 }): Promise<TokenWithChains[]> {
-  const { query, signal } = params;
-  const response = await apiClient.get(
-    `/v5/common/assets?${query.toString()}`,
-    {
-      signal,
-    }
-  );
-  const payload = await apiClient.json<VaultAssetsEnvelope>(response);
+  const { query, signal, baseUrl } = params;
+  const { client } = getClient(baseUrl);
+  const response = await client.get(`/v5/common/assets?${query.toString()}`, {
+    signal,
+  });
+  const payload = await client.json<VaultAssetsEnvelope>(response);
   return normalizeVaultAssets(payload);
 }
 

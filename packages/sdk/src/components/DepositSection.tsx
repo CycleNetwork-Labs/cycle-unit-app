@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
 } from "react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -14,7 +15,7 @@ import infoIcon from "../img/info.svg";
 import { useAppAssets } from "../hooks/useAppAssets";
 import { useDepositExecutor } from "../hooks/useDepositExecutor";
 import { useTokenBalance } from "../hooks/useTokenBalance";
-import { isPositiveNumber } from "../lib/utils";
+import { isPositiveNumber, isValidDecimalInput } from "../lib/utils";
 import type { ChainContractsConfig } from "../constants/contracts";
 import type { DepositAction } from "../types/transaction";
 import type { SupportedChain, TokenWithChains } from "../types/token";
@@ -31,6 +32,7 @@ interface DepositSectionProps {
   tokens?: TokenWithChains[];
   isProcessing: boolean;
   onDeposit?: (action: DepositAction) => void;
+  apiBaseUrl: string;
 }
 
 export function DepositSection({
@@ -42,6 +44,7 @@ export function DepositSection({
   tokens,
   isProcessing,
   onDeposit,
+  apiBaseUrl,
 }: DepositSectionProps) {
   const { isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
@@ -57,6 +60,7 @@ export function DepositSection({
     error: appTokensError,
   } = useAppAssets(normalizedAppId, {
     enabled: shouldFetchAppAssets,
+    baseUrl: apiBaseUrl,
   });
 
   const isLoadingTokens = shouldFetchAppAssets ? isLoadingAppTokens : false;
@@ -176,6 +180,7 @@ export function DepositSection({
     vaultAddress: vaultContract,
     contractMap: contractConfig,
     onComplete: onDeposit,
+    apiBaseUrl,
   });
 
   const buttonLabel = !isConnected
@@ -187,6 +192,16 @@ export function DepositSection({
     : "Deposit";
 
   const amountIsValid = useMemo(() => isPositiveNumber(amount), [amount]);
+
+  const handleAmountChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const nextValue = event.currentTarget.value;
+      if (isValidDecimalInput(nextValue)) {
+        setAmount(nextValue);
+      }
+    },
+    []
+  );
 
   const buttonDisabled =
     isConnected &&
@@ -282,7 +297,7 @@ export function DepositSection({
               inputMode="decimal"
               placeholder="0.00"
               value={amount}
-              onChange={(event) => setAmount(event.currentTarget.value)}
+              onChange={handleAmountChange}
               disabled={
                 isProcessing || isLoadingTokens || tokenOptions.length === 0
               }
