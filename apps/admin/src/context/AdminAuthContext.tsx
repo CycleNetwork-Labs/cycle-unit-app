@@ -19,6 +19,7 @@ import {
   LOGIN_VERIFIER_CONTRACT,
 } from "../constants/auth";
 import { requestAdminLogin, setAdminAuthToken } from "../lib/adminApi";
+import { resolveErrorMessage } from "../lib/errors";
 import type {
   AdminAuthContextValue,
   AdminSession,
@@ -194,7 +195,7 @@ export function AdminAuthProvider({
       setSession(nextSession);
       setLoginError(null);
     } catch (error) {
-      setLoginError(extractErrorMessage(error));
+      setLoginError(resolveErrorMessage(error, DEFAULT_LOGIN_ERROR_MESSAGE));
       throw error;
     } finally {
       setIsLoggingIn(false);
@@ -293,16 +294,6 @@ function isStoredSession(candidate: unknown): candidate is AdminSession {
   }
 
   return true;
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  return DEFAULT_LOGIN_ERROR_MESSAGE;
 }
 
 function addressesMatch(a: string, b: string): boolean {

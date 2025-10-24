@@ -1,6 +1,8 @@
+import { useMemo } from "react";
 import { Deposit } from "cycle-unit";
 
 import { useWalletConnectProjectId } from "../hooks/useWalletConnectProjectId";
+import { resolveAdminApiBaseUrl } from "../lib/env";
 
 interface AppSdkPreviewProps {
   appId?: string;
@@ -9,9 +11,10 @@ interface AppSdkPreviewProps {
 
 export function AppSdkPreview({ appId, refreshKey }: AppSdkPreviewProps) {
   const walletConnectProjectId = useWalletConnectProjectId();
+  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
   const normalizedAppId = appId?.trim() ?? "";
 
-  // appId 必须存在
+  // appId must be available before rendering the widget preview.
   if (!normalizedAppId) {
     return null;
   }
@@ -26,7 +29,7 @@ export function AppSdkPreview({ appId, refreshKey }: AppSdkPreviewProps) {
         appId={normalizedAppId}
         vaultChainId={11155111}
         vaultContract="0xB31D0B318e88cE2E1664c9522Ed9b09705200D7F"
-        apiBaseUrl="https://api.goose.farm"
+        apiBaseUrl={apiBaseUrl}
       />
     </div>
   );

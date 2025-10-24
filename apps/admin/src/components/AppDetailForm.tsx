@@ -8,6 +8,7 @@ import type {
   AdminAppDetailUpdateRequest,
 } from "../types/app";
 import { useToast } from "../context/ToastContext";
+import { resolveErrorMessage } from "../lib/errors";
 
 interface AppDetailFormProps {
   detail: AdminAppDetail | null;
@@ -28,12 +29,19 @@ export function AppDetailForm({
   const [managers, setManagers] = useState<string[]>(() =>
     createInitialManagers(detail?.managers)
   );
+  const [managerErrors, setManagerErrors] = useState<Array<string | null>>(() =>
+    createInitialManagers(detail?.managers).map((value) =>
+      validateManagerAddress(value)
+    )
+  );
   const [selectedTokens, setSelectedTokens] = useState<number[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusTone, setStatusTone] = useState<"success" | "error" | null>(null);
 
   useEffect(() => {
-    setManagers(createInitialManagers(detail?.managers));
+    const nextManagers = createInitialManagers(detail?.managers);
+    setManagers(nextManagers);
+    setManagerErrors(nextManagers.map((value) => validateManagerAddress(value)));
   }, [detail?.appId, detail?.managers]);
 
   useEffect(() => {
@@ -62,10 +70,18 @@ export function AppDetailForm({
       next[index] = value;
       return next;
     });
+    setManagerErrors((previous) => {
+      const next = [...previous];
+      next[index] = validateManagerAddress(value);
+      return next;
+    });
+    setStatusMessage(null);
+    setStatusTone(null);
   };
 
   const handleAddManager = () => {
     setManagers((previous) => [...previous, ""]);
+    setManagerErrors((previous) => [...previous, null]);
   };
 
   const handleRemoveManager = (index: number) => {
@@ -73,7 +89,11 @@ export function AppDetailForm({
       if (previous.length <= MIN_MANAGER_ROWS) {
         return previous;
       }
-      return previous.filter((_, position) => position !== index);
+      const next = previous.filter((_, position) => position !== index);
+      setManagerErrors((errors) =>
+        errors.filter((_, position) => position !== index)
+      );
+      return next;
     });
   };
 
@@ -98,6 +118,30 @@ export function AppDetailForm({
       .map((value) => value.trim())
       .filter((value) => value.length > 0);
 
+    const invalidIndexes = managers.reduce<number[]>(
+      (accumulator, value, index) => {
+        const message = validateManagerAddress(value);
+        if (message) {
+          accumulator.push(index);
+        }
+        return accumulator;
+      },
+      []
+    );
+
+    if (invalidIndexes.length > 0) {
+      setManagerErrors((previous) => {
+        const next = [...previous];
+        invalidIndexes.forEach((index) => {
+          next[index] = validateManagerAddress(managers[index]);
+        });
+        return next;
+      });
+      setStatusTone("error");
+      setStatusMessage("Enter a valid EVM address for each asset manager.");
+      return;
+    }
+
     const payload: AdminAppDetailUpdateRequest = {
       appId: detail.appId,
       managers: cleanedManagers,
@@ -114,7 +158,12 @@ export function AppDetailForm({
       });
     } catch (error) {
       setStatusTone("error");
-      setStatusMessage(extractErrorMessage(error));
+      setStatusMessage(
+        resolveErrorMessage(
+          error,
+          "Unable to update app detail. Please try again."
+        )
+      );
     }
   };
 
@@ -166,15 +215,29 @@ export function AppDetailForm({
 
           <div className="flex flex-col gap-3">
             {managers.map((manager, index) => (
-              <div key={`manager-${index}`} className="flex items-center gap-3">
-                <input
-                  id={`manager-${index}`}
-                  className="admin-form-control"
-                  placeholder="0x..."
-                  value={manager}
-                  onChange={handleManagerChange(index)}
-                  style={{ width: 420 }}
-                />
+              <div
+                key={`manager-${index}`}
+                className="flex items-start gap-3"
+              >
+                <div className="flex flex-1 flex-col gap-1">
+                  <input
+                    id={`manager-${index}`}
+                    className={clsx(
+                      "admin-form-control",
+                      managerErrors[index] ? "border-red-400" : undefined
+                    )}
+                    placeholder="0x..."
+                    value={manager}
+                    onChange={handleManagerChange(index)}
+                    style={{ width: 420 }}
+                    aria-invalid={Boolean(managerErrors[index])}
+                  />
+                  {managerErrors[index] ? (
+                    <p className="text-xs font-medium text-red-500">
+                      {managerErrors[index]}
+                    </p>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-red-300 bg-red-100 text-red-700 shadow-sm transition hover:bg-red-200 disabled:opacity-40"
@@ -343,12 +406,17 @@ function createInitialManagers(initialManagers: string[] | undefined): string[] 
   return Array.from({ length: MIN_MANAGER_ROWS }, () => "");
 }
 
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
+function validateManagerAddress(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
   }
-  if (typeof error === "string") {
-    return error;
+  if (isValidEvmAddress(trimmed)) {
+    return null;
   }
-  return "Unable to update app detail. Please try again.";
+  return "Enter a valid EVM address (0x followed by 40 hex characters).";
+}
+
+function isValidEvmAddress(value: string): boolean {
+  return /^0x[a-fA-F0-9]{40}$/.test(value);
 }

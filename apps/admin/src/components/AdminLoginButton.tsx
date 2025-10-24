@@ -5,6 +5,7 @@ import { useAccount } from "wagmi";
 
 import { useAdminAuth } from "../hooks/useAdminAuth";
 import { formatWalletAddress } from "../lib/address";
+import { resolveErrorMessage } from "../lib/errors";
 
 type LoginButtonVariant = "light" | "dark";
 
@@ -111,7 +112,12 @@ export function AdminLoginButton({
               "Account controls are unavailable. Try reconnecting your wallet."
             );
           } catch (error) {
-            setLocalError(extractErrorMessage(error));
+            setLocalError(
+              resolveErrorMessage(
+                error,
+                "Something went wrong. Try again."
+              )
+            );
           }
         };
 
@@ -140,14 +146,4 @@ export function AdminLoginButton({
       }}
     </ConnectButton.Custom>
   );
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  return "Something went wrong. Try again.";
 }

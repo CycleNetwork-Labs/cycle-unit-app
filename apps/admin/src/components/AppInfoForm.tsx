@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
-import type {
-  AdminAppInfo,
-  AdminAppUpdateRequest,
-} from "../types/app";
+import type { AdminAppInfo, AdminAppUpdateRequest } from "../types/app";
 import { useToast } from "../context/ToastContext";
+import { resolveErrorMessage } from "../lib/errors";
 
 interface AppInfoFormProps {
   info: AdminAppInfo | null;
@@ -105,7 +103,12 @@ export function AppInfoForm({
       });
     } catch (error) {
       setStatusTone("error");
-      setStatusMessage(extractErrorMessage(error));
+      setStatusMessage(
+        resolveErrorMessage(
+          error,
+          "Unable to update app info. Please try again."
+        )
+      );
     }
   };
 
@@ -175,14 +178,4 @@ export function AppInfoForm({
       </div>
     </form>
   );
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  return "Unable to update app info. Please try again.";
 }

@@ -5,10 +5,11 @@ import { useMutation } from "@tanstack/react-query";
 import logoFadedBgUrl from "../assets/logo-faded-bg.svg";
 import { AdminLoginPrompt } from "../components/AdminLoginPrompt";
 import { HEADER_HEIGHT } from "../constants/layout";
-import { resolveAdminApiBaseUrl } from "../lib/env";
 import { useAdminAuth } from "../hooks/useAdminAuth";
 import { useAdminAppInfo } from "../hooks/useAdminAppInfo";
+import { resolveAdminApiBaseUrl } from "../lib/env";
 import { createAdminApp } from "../lib/adminApi";
+import { resolveErrorMessage } from "../lib/errors";
 
 export function CreateApp() {
   const { isAuthenticated, session } = useAdminAuth();
@@ -51,7 +52,9 @@ export function CreateApp() {
     },
     onError(error) {
       setStatusTone("error");
-      setStatusMessage(extractErrorMessage(error));
+      setStatusMessage(
+        resolveErrorMessage(error, "Unable to create app. Please try again.")
+      );
     },
   });
 
@@ -225,14 +228,4 @@ export function CreateApp() {
       </div>
     </main>
   );
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  return "Unable to create app. Please try again.";
 }

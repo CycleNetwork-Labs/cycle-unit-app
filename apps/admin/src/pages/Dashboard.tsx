@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import appDetailIconUrl from "../assets/app-detail.svg";
@@ -24,14 +24,17 @@ import {
   PAGE_PADDING_X,
   SECTION_MIN_HEIGHT,
 } from "../constants/layout";
+import { resolveErrorMessage } from "../lib/errors";
 
-type SectionConfig = {
-  id: string;
+type DashboardSectionId = "app-info" | "app-detail" | "app-sdk";
+
+type DashboardSectionConfig = {
+  id: DashboardSectionId;
   title: string;
   icon: string;
 };
 
-const sections: SectionConfig[] = [
+const DASHBOARD_SECTIONS: readonly DashboardSectionConfig[] = [
   {
     id: "app-info",
     title: "App Info",
@@ -94,19 +97,20 @@ export function Dashboard() {
   }, [refetchAppInfo]);
 
   const sectionIds = useMemo(
-    () => sections.map((section) => section.id),
-    [],
+    () => DASHBOARD_SECTIONS.map((section) => section.id),
+    []
   );
 
   const { activeId, setActiveId } = useScrollSpy({
     sectionIds,
     offset: SCROLL_ACTIVE_OFFSET,
-    initialId: sections[0]?.id,
+    initialId: DASHBOARD_SECTIONS[0]?.id,
   });
 
   const navigationItems = useMemo<NavigationSection[]>(
-    () => sections.map(({ id, title, icon }) => ({ id, title, icon })),
-    [],
+    () =>
+      DASHBOARD_SECTIONS.map(({ id, title, icon }) => ({ id, title, icon })),
+    []
   );
 
   const appTokensSignature = useMemo(() => {
@@ -117,6 +121,44 @@ export function Dashboard() {
       .map((token) => `${token.id}:${token.display ? 1 : 0}`)
       .join("|");
   }, [detail?.tokens]);
+
+  const sectionContent = useMemo<Record<DashboardSectionId, ReactNode | null>>(
+    () => ({
+      "app-info": (
+        <AppInfoForm
+          info={appInfo ?? null}
+          isLoading={isAppInfoLoading}
+          isSubmitting={isUpdatingAppInfo}
+          onSubmit={updateAppInfo}
+        />
+      ),
+      "app-detail": (
+        <AppDetailForm
+          detail={detail ?? null}
+          isLoading={isAppDetailLoading}
+          isSubmitting={isUpdatingAppDetail}
+          onSubmit={updateAppDetail}
+        />
+      ),
+      "app-sdk": (
+        <AppSdkSection
+          appId={appInfo?.appId}
+          tokensSignature={appTokensSignature}
+        />
+      ),
+    }),
+    [
+      appInfo,
+      appTokensSignature,
+      detail,
+      isAppDetailLoading,
+      isAppInfoLoading,
+      isUpdatingAppDetail,
+      isUpdatingAppInfo,
+      updateAppDetail,
+      updateAppInfo,
+    ]
+  );
 
   const handleNavClick = useCallback(
     (targetId: string) => {
@@ -154,8 +196,10 @@ export function Dashboard() {
         tone="error"
         title="Unable to load app info"
         description={
-          extractErrorMessage(appInfoError) ??
-          "Something went wrong while fetching the app info. Try again shortly."
+          resolveErrorMessage(
+            appInfoError,
+            "Something went wrong while fetching the app info. Try again shortly."
+          )
         }
         action={
           <button
@@ -176,8 +220,10 @@ export function Dashboard() {
         tone="error"
         title="Unable to load app detail"
         description={
-          extractErrorMessage(appDetailError) ??
-          "Something went wrong while fetching the app detail. Try again shortly."
+          resolveErrorMessage(
+            appDetailError,
+            "Something went wrong while fetching the app detail. Try again shortly."
+          )
         }
         action={
           <button
@@ -210,74 +256,26 @@ export function Dashboard() {
         className="flex flex-1 flex-col gap-12"
         style={{ paddingRight: `${PAGE_PADDING_X}px` }}
       >
-        {sections.map((section) => {
-          if (section.id === "app-info") {
-            return (
-              <AdminSectionCard
-                key={section.id}
-                id={section.id}
-                title={section.title}
-                icon={section.icon}
-                minHeight={SECTION_MIN_HEIGHT}
-              >
-                <AppInfoForm
-                  info={appInfo ?? null}
-                  isLoading={isAppInfoLoading}
-                  isSubmitting={isUpdatingAppInfo}
-                  onSubmit={updateAppInfo}
-                />
-              </AdminSectionCard>
-            );
+        {DASHBOARD_SECTIONS.map((section) => {
+          const content = sectionContent[section.id];
+          if (!content) {
+            return null;
           }
-
-          if (section.id === "app-detail") {
-            return (
-              <AdminSectionCard
-                key={section.id}
-                id={section.id}
-                title={section.title}
-                icon={section.icon}
-                minHeight={SECTION_MIN_HEIGHT}
-              >
-                <AppDetailForm
-                  detail={detail ?? null}
-                  isLoading={isAppDetailLoading}
-                  isSubmitting={isUpdatingAppDetail}
-                  onSubmit={updateAppDetail}
-                />
-              </AdminSectionCard>
-            );
-          }
-
-          if (section.id === "app-sdk") {
-            return (
-              <AdminSectionCard
-                key={section.id}
-                id={section.id}
-                title={section.title}
-                icon={section.icon}
-                minHeight={SECTION_MIN_HEIGHT}
-              >
-                <AppSdkSection appId={appInfo?.appId} tokensSignature={appTokensSignature} />
-              </AdminSectionCard>
-            );
-          }
-
-          return null;
+          return (
+            <AdminSectionCard
+              key={section.id}
+              id={section.id}
+              title={section.title}
+              icon={section.icon}
+              minHeight={SECTION_MIN_HEIGHT}
+            >
+              {content}
+            </AdminSectionCard>
+          );
         })}
       </section>
     </main>
   );
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  return "Unknown error occurred.";
 }
 
 interface StatusPanelProps {
