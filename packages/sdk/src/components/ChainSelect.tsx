@@ -39,7 +39,7 @@ export function ChainSelect({
     [setCurrentValue]
   );
 
-  // 确保 value 始终是字符串，避免 controlled/uncontrolled 切换
+  // Ensure the value stays a string to avoid controlled/uncontrolled switches
   const selectValue = currentValue ?? "";
 
   return (

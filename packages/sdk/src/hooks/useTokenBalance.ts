@@ -51,10 +51,10 @@ export function useTokenBalance({
     },
   });
 
-  // 追踪是否已经有过数据，只在初次加载时显示 loading
+  // Track whether the hook has already received data so we only show the initial loading state once
   const hasEverHadDataRef = useRef(false);
 
-  // 当链或代币变化时，重置数据追踪状态
+  // Reset the tracking flag when either the chain or token changes
   useEffect(() => {
     hasEverHadDataRef.current = false;
   }, [chainId, tokenAddress]);
@@ -63,8 +63,7 @@ export function useTokenBalance({
     hasEverHadDataRef.current = true;
   }
 
-  // 优先使用 chain.decimals (来自 API 的 local_decimals)
-  // 这是每个链上该代币的实际 decimals
+  // Prefer chain.decimals supplied by the API, which reflects the on-chain decimals for that specific network
   const decimals =
     chain?.decimals ?? balanceQuery.data?.decimals ?? token?.decimals ?? null;
 
@@ -72,7 +71,7 @@ export function useTokenBalance({
     if (balanceQuery.data) {
       const data = balanceQuery.data;
       try {
-        // 优先使用 chain.decimals (local_decimals from API)
+        // Prefer the chain-provided decimals (local_decimals from the API response)
         const unitDecimals =
           chain?.decimals ?? data.decimals ?? token?.decimals ?? 18;
         return trimNumericString(formatUnits(data.value, unitDecimals));
@@ -98,8 +97,7 @@ export function useTokenBalance({
     }
   }, [refetchBalance]);
 
-  // 只在初次加载且没有数据时显示 loading
-  // 如果已经有过数据，即使在 refetch 也不显示 loading
+  // Only show the loading indicator during the very first fetch; subsequent refetches reuse prior data
   const isLoading =
     !hasEverHadDataRef.current &&
     (balanceQuery.isLoading || balanceQuery.isFetching);

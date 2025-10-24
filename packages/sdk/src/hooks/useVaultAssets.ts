@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { fetchVaultAssets } from "../lib/api";
+import { isAbortError, toError } from "../lib/utils";
 import type { TokenWithChains } from "../types/token";
 import type {
   UseVaultAssetsOptions,
@@ -16,7 +17,7 @@ export function useVaultAssets(
   const { enabled = true, baseUrl } = options;
 
   const [tokens, setTokens] = useState<TokenWithChains[]>(EMPTY_LIST);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -45,14 +46,11 @@ export function useVaultAssets(
         }
         setTokens(assets);
       } catch (err) {
-        if (!isActive) {
-          return;
-        }
-        if ((err as Error).name === "AbortError") {
+        if (!isActive || isAbortError(err)) {
           return;
         }
         setTokens(EMPTY_LIST);
-        setError(err as Error);
+        setError(toError(err));
       } finally {
         if (isActive) {
           setIsLoading(false);
@@ -60,7 +58,7 @@ export function useVaultAssets(
       }
     }
 
-    load();
+    void load();
 
     return () => {
       isActive = false;

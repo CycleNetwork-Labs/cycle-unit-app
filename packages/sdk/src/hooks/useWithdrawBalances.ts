@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 
 import { fetchWithdrawBalances } from "../lib/api";
+import { isAbortError, toError } from "../lib/utils";
 import type { WithdrawBalanceItem } from "../types/api";
 import type {
   UseWithdrawBalancesOptions,
@@ -105,11 +106,11 @@ export function useWithdrawBalances(
         if (!isActive) {
           return;
         }
-        if ((err as Error).name === "AbortError") {
+        if (isAbortError(err)) {
           return;
         }
         setBalances(EMPTY_BALANCES);
-        setError(err as Error);
+        setError(toError(err));
       } finally {
         if (isActive) {
           setIsLoading(false);
@@ -136,11 +137,11 @@ export function useWithdrawBalances(
       const nextBalances = await loadBalances(address);
       setBalances(nextBalances);
     } catch (err) {
-      if ((err as Error).name === "AbortError") {
+      if (isAbortError(err)) {
         return;
       }
       setBalances(EMPTY_BALANCES);
-      setError(err as Error);
+      setError(toError(err));
     } finally {
       setIsLoading(false);
     }

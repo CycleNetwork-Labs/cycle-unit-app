@@ -223,8 +223,7 @@ export function useDepositExecutor(
         const tokenAddress = resolveTokenAddress(chain, token);
         const isNativeToken = !tokenAddress;
 
-        // 使用 chain.decimals (local_decimals) 解析金额
-        // chain.decimals 来自 API 的 chain_list 中的 token_decimals
+        // Use chain.decimals (local_decimals from the API) to parse the amount for the current network
         const parsedAmount = parseUnits(amount, decimals);
 
         if (isPrimaryChain) {
@@ -239,7 +238,7 @@ export function useDepositExecutor(
             chainId: sourceChainId,
           });
 
-          // 打印当前 allowance（仅限 ERC-20 代币）
+          // Log the current allowance for ERC-20 tokens to aid debugging
           if (!isNativeToken && tokenAddress && address) {
             try {
               const currentAllowance = (await readContract({
@@ -330,7 +329,7 @@ export function useDepositExecutor(
             chainId: sourceChainId,
           });
 
-          // 打印当前 allowance（仅限 ERC-20 代币）
+          // Log the current allowance for ERC-20 tokens to aid debugging
           if (!isNativeToken && tokenAddress && address) {
             try {
               const currentAllowance = (await readContract({

@@ -6,6 +6,7 @@ import type {
   UseAppAssetsOptions,
   UseAppAssetsResult,
 } from "../types/hooks/useAppAssets";
+import { isAbortError, toError } from "../lib/utils";
 
 const EMPTY_LIST: TokenWithChains[] = [];
 
@@ -39,6 +40,7 @@ export function useAppAssets(
   useEffect(() => {
     if (!enabled || !appId || !cacheKey) {
       setIsLoading(false);
+      setError(null);
       return;
     }
 
@@ -54,17 +56,21 @@ export function useAppAssets(
       setIsLoading(false);
       setError(null);
       return () => {
+        isActive = false;
         controller.abort();
       };
     }
 
     async function load() {
+      if (!currentAppId) {
+        return;
+      }
       setIsLoading(true);
       setError(null);
 
       try {
         const assets = await fetchAppAssets({
-          appId: currentAppId!,
+          appId: currentAppId,
           baseUrl,
           signal: controller.signal,
         });
@@ -77,11 +83,11 @@ export function useAppAssets(
         if (!isActive) {
           return;
         }
-        if ((err as Error).name === "AbortError") {
+        if (isAbortError(err)) {
           return;
         }
         setTokens(EMPTY_LIST);
-        setError(err as Error);
+        setError(toError(err));
       } finally {
         if (isActive) {
           setIsLoading(false);

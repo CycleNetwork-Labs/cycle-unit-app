@@ -473,7 +473,7 @@ function mapChainDto(
   const chainContractAddress = resolveTokenAddress([chain.contract_address]);
   const bridgeContract = resolveTokenAddress([chain.bridge_contract]);
   const networkId = parseOptionalNumber(chain.network_id);
-  // 优先使用 local_decimals（每个链上该代币的实际 decimals）
+  // Prefer local_decimals which reflects the chain-specific token precision
   const chainDecimals = parseOptionalNumber(
     chain.local_decimals ?? chain.token_decimals ?? chain.decimals
   );
