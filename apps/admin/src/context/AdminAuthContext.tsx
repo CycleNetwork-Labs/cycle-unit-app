@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAccount, useSignTypedData } from "wagmi";
-import { resolveAdminApiBaseUrl } from "../lib/env";
+import { ADMIN_API_BASE_URL } from "../constants/env";
 
 import {
   ADMIN_CHAIN_ID,
@@ -45,7 +45,7 @@ export function AdminAuthProvider({
   const { address, status, isConnected } = useAccount();
   const { signTypedDataAsync } = useSignTypedData();
   const resolvedApiBaseUrl = useMemo(
-    () => apiBaseUrl ?? resolveAdminApiBaseUrl(),
+    () => apiBaseUrl ?? ADMIN_API_BASE_URL,
     [apiBaseUrl]
   );
 

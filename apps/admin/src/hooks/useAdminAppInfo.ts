@@ -1,8 +1,7 @@
-import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fetchAdminAppInfo, updateAdminAppInfo } from "../lib/adminApi";
-import { resolveAdminApiBaseUrl } from "../lib/env";
+import { ADMIN_API_BASE_URL } from "../constants/env";
 import type { AdminAppInfo, AdminAppUpdateRequest } from "../types/app";
 import {
   APP_INFO_NOT_FOUND_CODE,
@@ -63,7 +62,7 @@ export function useAdminAppInfo({ enabled }: { enabled?: boolean } = {}) {
   const { session, isAuthenticated, logout } = useAdminAuth();
   const token = session?.jwt ?? null;
   const queryClient = useQueryClient();
-  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
+  const apiBaseUrl = ADMIN_API_BASE_URL;
 
   const query = useQuery<AdminAppInfo | null>({
     queryKey: ADMIN_APP_INFO_QUERY_KEY,

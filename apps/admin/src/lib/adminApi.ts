@@ -1,7 +1,7 @@
 import { createHttpClient } from "cycle-unit";
 
 import { LOGIN_API_PATH } from "../constants/auth";
-import { resolveAdminApiBaseUrl } from "./env";
+import { ADMIN_API_BASE_URL } from "../constants/env";
 import type {
   AdminAppInfoEnvelope,
   AdminAppDetailEnvelope,
@@ -17,7 +17,10 @@ const clientCache = new Map<string, ReturnType<typeof createHttpClient>>();
 let authToken: string | null = null;
 
 function getAdminApiClient(baseUrl?: string) {
-  const resolved = baseUrl ?? resolveAdminApiBaseUrl();
+  const resolved =
+    typeof baseUrl === "string" && baseUrl.trim().length > 0
+      ? baseUrl.trim()
+      : ADMIN_API_BASE_URL;
   let client = clientCache.get(resolved);
   if (!client) {
     client = createHttpClient({ baseUrl: resolved });

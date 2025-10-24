@@ -1,8 +1,7 @@
-import { useMemo } from "react";
 import { Deposit } from "cycle-unit";
 
 import { useWalletConnectProjectId } from "../hooks/useWalletConnectProjectId";
-import { resolveAdminApiBaseUrl } from "../lib/env";
+import { ADMIN_API_BASE_URL } from "../constants/env";
 
 interface AppSdkPreviewProps {
   appId?: string;
@@ -11,7 +10,7 @@ interface AppSdkPreviewProps {
 
 export function AppSdkPreview({ appId, refreshKey }: AppSdkPreviewProps) {
   const walletConnectProjectId = useWalletConnectProjectId();
-  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
+  const apiBaseUrl = ADMIN_API_BASE_URL;
   const normalizedAppId = appId?.trim() ?? "";
 
   // appId must be available before rendering the widget preview.

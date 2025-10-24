@@ -7,7 +7,7 @@ import { AdminLoginPrompt } from "../components/AdminLoginPrompt";
 import { HEADER_HEIGHT } from "../constants/layout";
 import { useAdminAuth } from "../hooks/useAdminAuth";
 import { useAdminAppInfo } from "../hooks/useAdminAppInfo";
-import { resolveAdminApiBaseUrl } from "../lib/env";
+import { ADMIN_API_BASE_URL } from "../constants/env";
 import { createAdminApp } from "../lib/adminApi";
 import { resolveErrorMessage } from "../lib/errors";
 
@@ -17,7 +17,7 @@ export function CreateApp() {
   const { appInfo, isLoading: isInfoLoading } = useAdminAppInfo({
     enabled: true,
   });
-  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
+  const apiBaseUrl = ADMIN_API_BASE_URL;
 
   const [formValues, setFormValues] = useState({
     organisation: "",

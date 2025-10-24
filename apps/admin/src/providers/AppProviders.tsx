@@ -9,12 +9,12 @@ import { AdminAuthProvider } from "../context/AdminAuthContext";
 import { ToastProvider } from "../context/ToastContext";
 import { useAdminAvailableChains } from "../hooks/useAdminAvailableChains";
 import { useWalletConnectProjectId } from "../hooks/useWalletConnectProjectId";
-import { resolveAdminApiBaseUrl } from "../lib/env";
+import { ADMIN_API_BASE_URL } from "../constants/env";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
   const walletConnectProjectId = useWalletConnectProjectId();
-  const apiBaseUrl = useMemo(() => resolveAdminApiBaseUrl(), []);
+  const apiBaseUrl = ADMIN_API_BASE_URL;
   const { chains: resolvedChains } = useAdminAvailableChains(apiBaseUrl);
 
   const wagmiConfig = useMemo<Config>(
