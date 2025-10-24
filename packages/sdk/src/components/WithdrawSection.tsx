@@ -25,8 +25,7 @@ import { TokenSelect } from "./TokenSelect";
 
 const WITHDRAW_EIP712_DOMAIN_NAME = "Cycle Network";
 const WITHDRAW_EIP712_DOMAIN_VERSION = "1";
-const ZERO_ADDRESS: Address =
-  "0x0000000000000000000000000000000000000000";
+const ZERO_ADDRESS: Address = "0x0000000000000000000000000000000000000000";
 const SUCCESS_TOAST_DURATION_MS = 3200;
 
 interface WithdrawSectionProps {
@@ -121,10 +120,7 @@ export function WithdrawSection({
     [availableTokens, selectedTokenValue]
   );
 
-  const activeChains = useMemo(
-    () => activeToken?.chains ?? [],
-    [activeToken]
-  );
+  const activeChains = useMemo(() => activeToken?.chains ?? [], [activeToken]);
 
   useEffect(() => {
     const availableChainIds = activeChains.map((chain) => chain.id);
@@ -168,7 +164,24 @@ export function WithdrawSection({
   useEffect(() => {
     setAmount("");
     setRequestError(null);
-  }, [activeToken?.value, activeChain?.id]);
+  }, [activeToken?.value]);
+
+  const previousTokenRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    const currentToken = activeToken?.value;
+    if (!currentToken) {
+      previousTokenRef.current = undefined;
+      return;
+    }
+
+    if (previousTokenRef.current === currentToken) {
+      return;
+    }
+
+    previousTokenRef.current = currentToken;
+    void balanceRefetchRef.current?.();
+  }, [activeToken?.value]);
 
   useEffect(() => {
     if (!toastMessage) {
@@ -186,7 +199,7 @@ export function WithdrawSection({
       return;
     }
     void balanceRefetchRef.current?.();
-  }, [isConnected, activeToken?.value, activeChain?.id]);
+  }, [isConnected]);
 
   const balanceBySymbol = useMemo(() => {
     const map = new Map<string, WithdrawTokenBalance>();
@@ -246,8 +259,7 @@ export function WithdrawSection({
     );
   }, [activeTokenBalance, balanceAmount]);
 
-  const transactionFeeAmount =
-    activeTokenBalance?.feeAmountFormatted ?? "0";
+  const transactionFeeAmount = activeTokenBalance?.feeAmountFormatted ?? "0";
   const transactionFeeSymbol =
     activeTokenBalance?.feeSymbol ?? displayTokenLabel;
 
@@ -411,13 +423,19 @@ export function WithdrawSection({
 
         if (response.code === 0) {
           setToastMessage("Withdraw request submitted.");
-          onWithdraw?.({
+          const withdrawAction = {
             amount,
             token: activeToken,
             chain: activeChain,
-          });
+          };
+          const onWithdrawResult = onWithdraw?.(withdrawAction);
           setAmount("");
-          await balanceRefetchRef.current?.();
+          const balanceRefreshPromise =
+            balanceRefetchRef.current?.() ?? Promise.resolve();
+          await Promise.all([
+            Promise.resolve(onWithdrawResult),
+            balanceRefreshPromise,
+          ]);
         } else {
           setRequestError(
             response.message || "Failed to submit withdraw request."
@@ -468,7 +486,7 @@ export function WithdrawSection({
   const transactionFeeDisplayText = `${transactionFeeAmount} ${transactionFeeSymbol}`;
 
   return (
-    <>
+    <div className="relative">
       <form className="flex flex-col" onSubmit={handleSubmit}>
         <TokenSelect
           tokens={tokenOptions}
@@ -487,16 +505,16 @@ export function WithdrawSection({
         <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mt-[16px] mb-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-1 flex-col">
-            <input
-              id={amountId}
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={handleAmountChange}
-              disabled={
-                isSubmitProcessing ||
-                isLoadingTokens ||
-                tokenOptions.length === 0
+              <input
+                id={amountId}
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={handleAmountChange}
+                disabled={
+                  isSubmitProcessing ||
+                  isLoadingTokens ||
+                  tokenOptions.length === 0
                 }
                 aria-label={`${displayTokenLabel} amount`}
                 className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
@@ -575,11 +593,13 @@ export function WithdrawSection({
         </Button>
       </form>
       {toastMessage ? (
-        <div className="fixed bottom-6 left-1/2 z-50 w-auto -translate-x-1/2 rounded-md bg-white px-4 py-2 text-[12px] font-semibold text-[#121212] shadow-lg">
-          {toastMessage}
+        <div className="pointer-events-none absolute -bottom-12 left-0 right-0 z-50 flex justify-center px-4">
+          <div className="pointer-events-auto max-w-md rounded-md border border-[#33FC00] bg-[#121212]/90 px-5 py-3 text-center text-[12px] font-semibold text-[#33FC00] shadow-lg">
+            {toastMessage}
+          </div>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -666,11 +686,7 @@ function resolveTokenDecimals(
   chain: SupportedChain | undefined,
   balance: WithdrawTokenBalance | undefined
 ): number {
-  const candidates = [
-    balance?.tokenDecimals,
-    token?.decimals,
-    chain?.decimals,
-  ];
+  const candidates = [balance?.tokenDecimals, token?.decimals, chain?.decimals];
   for (const candidate of candidates) {
     if (
       typeof candidate === "number" &&

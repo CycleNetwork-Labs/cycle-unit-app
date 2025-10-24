@@ -23,6 +23,8 @@ import { Button } from "../ui/button";
 import { ChainSelect } from "./ChainSelect";
 import { TokenSelect } from "./TokenSelect";
 
+const SUCCESS_TOAST_DURATION_MS = 3200;
+
 interface DepositSectionProps {
   tokenSymbol: string;
   appId?: string;
@@ -85,6 +87,18 @@ export function DepositSection({
     () => tokenOptions[0]?.value ?? ""
   );
   const [amount, setAmount] = useState("");
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toastMessage) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setToastMessage(null),
+      SUCCESS_TOAST_DURATION_MS
+    );
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
 
   useEffect(() => {
     if (!tokenOptions.length) {
@@ -235,6 +249,7 @@ export function DepositSection({
           token: activeToken,
           chain: activeChain,
         });
+        setToastMessage("Deposit submitted successfully.");
         setAmount("");
         void balanceRefetchRef.current?.();
       } catch (error) {
@@ -274,106 +289,115 @@ export function DepositSection({
   }, [balanceAmount]);
 
   return (
-    <form className="flex flex-col" onSubmit={handleSubmit}>
-      <TokenSelect
-        tokens={tokenOptions}
-        value={selectedTokenValue}
-        onValueChange={setSelectedTokenValue}
-        disabled={isProcessing || tokenOptions.length === 0}
-        isLoading={isLoadingTokens && !providedTokens}
-      />
-      {!isLoadingTokens && tokenOptions.length === 0 ? (
-        <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
-          No tokens available for this app. Update supported tokens to enable
-          deposits.
-        </p>
-      ) : null}
+    <div className="relative">
+      <form className="flex flex-col" onSubmit={handleSubmit}>
+        <TokenSelect
+          tokens={tokenOptions}
+          value={selectedTokenValue}
+          onValueChange={setSelectedTokenValue}
+          disabled={isProcessing || tokenOptions.length === 0}
+          isLoading={isLoadingTokens && !providedTokens}
+        />
+        {!isLoadingTokens && tokenOptions.length === 0 ? (
+          <p className="mt-2 text-xs font-semibold text-[#8C8C8C]">
+            No tokens available for this app. Update supported tokens to enable
+            deposits.
+          </p>
+        ) : null}
 
-      <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mb-4 mt-[16px]">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-1 flex-col">
-            <input
-              id={amountId}
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={handleAmountChange}
-              disabled={
-                isProcessing || isLoadingTokens || tokenOptions.length === 0
-              }
-              aria-label={`${displayTokenLabel} amount`}
-              className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
-            />
-            {/* <span className="text-[14px] font-semibold text-[#8C8C8C]">
+        <div className="rounded-[12px] border border-[#707070] bg-[#1c1c1c] px-3 py-3 mb-4 mt-[16px]">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-1 flex-col">
+              <input
+                id={amountId}
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={handleAmountChange}
+                disabled={
+                  isProcessing || isLoadingTokens || tokenOptions.length === 0
+                }
+                aria-label={`${displayTokenLabel} amount`}
+                className="w-full border-none bg-transparent text-[24px] font-extrabold leading-[24px] text-white placeholder:text-[#4D4D4D] focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
+              />
+              {/* <span className="text-[14px] font-semibold text-[#8C8C8C]">
               {usdEstimate}
             </span> */}
+            </div>
+            {activeChains.length > 0 ? (
+              <ChainSelect
+                chains={activeChains}
+                value={selectedChainId}
+                onValueChange={setSelectedChainId}
+                disabled={isProcessing || activeChains.length === 0}
+                isLoading={isLoadingTokens && !providedTokens}
+              />
+            ) : null}
           </div>
-          {activeChains.length > 0 ? (
-            <ChainSelect
-              chains={activeChains}
-              value={selectedChainId}
-              onValueChange={setSelectedChainId}
-              disabled={isProcessing || activeChains.length === 0}
-              isLoading={isLoadingTokens && !providedTokens}
-            />
-          ) : null}
-        </div>
-        <div className="mt-3 flex items-center justify-between text-white text-[12px] font-semibold">
-          <span>Balance:</span>
-          <div className="flex items-center gap-2">
-            {isBalanceLoading ? (
-              <span
-                aria-label="Loading balance"
-                className="flex h-4 w-4 items-center justify-center"
+          <div className="mt-3 flex items-center justify-between text-white text-[12px] font-semibold">
+            <span>Balance:</span>
+            <div className="flex items-center gap-2">
+              {isBalanceLoading ? (
+                <span
+                  aria-label="Loading balance"
+                  className="flex h-4 w-4 items-center justify-center"
+                >
+                  <span className="h-full w-full animate-spin rounded-full border-2 border-white/40 border-t-transparent" />
+                </span>
+              ) : (
+                <span>{`${balanceDisplay} ${balanceUnitLabel}`}</span>
+              )}
+              <button
+                type="button"
+                className="text-[12px] font-semibold bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent"
+                onClick={handleMaxClick}
               >
-                <span className="h-full w-full animate-spin rounded-full border-2 border-white/40 border-t-transparent" />
-              </span>
-            ) : (
-              <span>{`${balanceDisplay} ${balanceUnitLabel}`}</span>
-            )}
-            <button
-              type="button"
-              className="text-[12px] font-semibold bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent"
-              onClick={handleMaxClick}
-            >
-              Max
-            </button>
+                Max
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {tokensError ? (
-        <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
-          Failed to load assets. Please try again.
-        </p>
-      ) : null}
-      {executionError ? (
-        <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
-          {executionError.message}
-        </p>
-      ) : null}
+        {tokensError ? (
+          <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            Failed to load assets. Please try again.
+          </p>
+        ) : null}
+        {executionError ? (
+          <p className="mb-4 break-words rounded-md bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-400">
+            {executionError.message}
+          </p>
+        ) : null}
 
-      <div className="mb-[16px] h-[72px] flex flex-col justify-end">
-        <div className="mt-auto flex items-center gap-3 rounded-md bg-[linear-gradient(90deg,rgba(51,252,0,0.1)_58.97%,rgba(219,238,4,0.1)_100%)] px-4 py-2 text-sm font-medium text-white backdrop-blur-[10px] md:text-[14px] md:leading-5">
-          <img
-            src={infoIcon}
-            alt=""
-            className="h-4 w-4 flex-shrink-0 md:h-5 md:w-5"
-          />
-          <span className="bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent">
-            Estimated deposit time for {activeChain?.name ?? "this chain"} is
-            1~3 minutes
-          </span>
+        <div className="mb-[16px] h-[72px] flex flex-col justify-end">
+          <div className="mt-auto flex items-center gap-3 rounded-md bg-[linear-gradient(90deg,rgba(51,252,0,0.1)_58.97%,rgba(219,238,4,0.1)_100%)] px-4 py-2 text-sm font-medium text-white backdrop-blur-[10px] md:text-[14px] md:leading-5">
+            <img
+              src={infoIcon}
+              alt=""
+              className="h-4 w-4 flex-shrink-0 md:h-5 md:w-5"
+            />
+            <span className="bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] bg-clip-text text-transparent">
+              Estimated deposit time for {activeChain?.name ?? "this chain"} is
+              1~3 minutes
+            </span>
+          </div>
         </div>
-      </div>
 
-      <Button
-        type="submit"
-        disabled={buttonDisabled}
-        className="h-auto cursor-pointer rounded-md bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] px-6 py-3 text-[20px] font-extrabold text-[#121212] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(51,252,0,0.35)] hover:brightness-105 active:translate-y-0 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
-      >
-        {buttonLabel}
-      </Button>
-    </form>
+        <Button
+          type="submit"
+          disabled={buttonDisabled}
+          className="h-auto cursor-pointer rounded-md bg-[linear-gradient(90deg,#33FC00_58.97%,#DBEE04_100%)] px-6 py-3 text-[20px] font-extrabold text-[#121212] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(51,252,0,0.35)] hover:brightness-105 active:translate-y-0 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
+        >
+          {buttonLabel}
+        </Button>
+      </form>
+      {toastMessage ? (
+        <div className="pointer-events-none absolute -bottom-12 left-0 right-0 z-50 flex justify-center px-4">
+          <div className="pointer-events-auto max-w-md rounded-md border border-[#33FC00] bg-[#121212]/90 px-5 py-3 text-center text-[12px] font-semibold text-[#33FC00] shadow-lg">
+            {toastMessage}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

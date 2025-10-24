@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -40,7 +41,7 @@ export function AdminAuthProvider({
   children,
   apiBaseUrl,
 }: AdminAuthProviderProps) {
-  const { address, isConnected } = useAccount();
+  const { address, status, isConnected } = useAccount();
   const { signTypedDataAsync } = useSignTypedData();
   const resolvedApiBaseUrl = useMemo(
     () => apiBaseUrl ?? resolveAdminApiBaseUrl(),
@@ -52,6 +53,7 @@ export function AdminAuthProvider({
   );
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const wasConnectedRef = useRef(false);
 
   useEffect(() => {
     persistSession(session);
@@ -98,11 +100,24 @@ export function AdminAuthProvider({
   }, [address, session]);
 
   useEffect(() => {
-    if (!isConnected && session) {
-      setSession(null);
-      setLoginError(null);
+    if (isConnected) {
+      wasConnectedRef.current = true;
     }
-  }, [isConnected, session]);
+    if (!session || isConnected) {
+      return;
+    }
+    const isAttemptingConnection =
+      status === "connecting" || status === "reconnecting";
+    if (isAttemptingConnection) {
+      return;
+    }
+    if (!wasConnectedRef.current) {
+      return;
+    }
+    wasConnectedRef.current = false;
+    setSession(null);
+    setLoginError(null);
+  }, [isConnected, session, status]);
 
   const login = useCallback(async () => {
     if (!isConnected || !address) {
@@ -187,6 +202,7 @@ export function AdminAuthProvider({
   }, [address, resolvedApiBaseUrl, isConnected, signTypedDataAsync]);
 
   const logout = useCallback(() => {
+    wasConnectedRef.current = false;
     setSession(null);
     setLoginError(null);
     setAdminAuthToken(null);

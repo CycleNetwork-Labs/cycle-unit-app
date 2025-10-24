@@ -1,8 +1,12 @@
 import { getDefaultConfig } from "@rainbow-me/rainbowkit";
 import { createConfig, http } from "wagmi";
 import { injected } from "wagmi/connectors";
-import { mainnet, sepolia } from "wagmi/chains";
+import { mainnet, sepolia, arbitrumSepolia } from "wagmi/chains";
 import type { Chain } from "viem";
+
+const CUSTOM_RPC_OVERRIDES: Record<number, string> = {
+  421614: "https://arbitrum-sepolia.drpc.org",
+};
 
 export interface DefaultWagmiConfigOptions {
   /**
@@ -20,10 +24,11 @@ export interface DefaultWagmiConfigOptions {
   chains?: readonly [Chain, ...Chain[]];
 }
 
-export const FALLBACK_WAGMI_CHAINS = [mainnet, sepolia] as const satisfies readonly [
-  Chain,
-  ...Chain[],
-];
+export const FALLBACK_WAGMI_CHAINS = [
+  mainnet,
+  sepolia,
+  arbitrumSepolia,
+] as const satisfies readonly [Chain, ...Chain[]];
 
 export function createDefaultWagmiConfig(
   options: DefaultWagmiConfigOptions = {}
@@ -36,7 +41,8 @@ export function createDefaultWagmiConfig(
 
   const transports = chains.reduce<Record<number, ReturnType<typeof http>>>(
     (map, chain) => {
-      map[chain.id] = http();
+      const override = CUSTOM_RPC_OVERRIDES[chain.id];
+      map[chain.id] = http(override ? override : undefined);
       return map;
     },
     {}
