@@ -4,6 +4,7 @@ export {
   createDefaultWagmiConfig,
   type DefaultWagmiConfigOptions,
 } from "./integrations/wagmi/config";
+export { cycleSailboat } from "./integrations/wagmi/chains/cycle";
 export {
   createHttpClient,
   type HttpClientOptions,

@@ -11,7 +11,6 @@ import { useAccount, useSignTypedData } from "wagmi";
 import { ADMIN_API_BASE_URL } from "../constants/env";
 
 import {
-  ADMIN_CHAIN_ID,
   LOGIN_DOMAIN_NAME,
   LOGIN_DOMAIN_VERSION,
   LOGIN_STORAGE_KEY,
@@ -42,7 +41,7 @@ export function AdminAuthProvider({
   children,
   apiBaseUrl,
 }: AdminAuthProviderProps) {
-  const { address, status, isConnected } = useAccount();
+  const { address, status, isConnected, chainId } = useAccount();
   const { signTypedDataAsync } = useSignTypedData();
   const resolvedApiBaseUrl = useMemo(
     () => apiBaseUrl ?? ADMIN_API_BASE_URL,
@@ -127,20 +126,28 @@ export function AdminAuthProvider({
       throw new Error(message);
     }
 
+    if (!chainId) {
+      const message =
+        "Unable to detect network. Please try reconnecting your wallet.";
+      setLoginError(message);
+      throw new Error(message);
+    }
+
     const normalizedAddress = address;
     setIsLoggingIn(true);
     setLoginError(null);
 
     try {
       const timestamp = Math.floor(Date.now() / 1000);
+      // Use the currently connected chain ID instead of forcing ADMIN_CHAIN_ID
       const loginTypedDomain = {
         name: LOGIN_DOMAIN_NAME,
         version: LOGIN_DOMAIN_VERSION,
-        chainId: BigInt(ADMIN_CHAIN_ID),
+        chainId: BigInt(chainId),
         verifyingContract: LOGIN_VERIFIER_CONTRACT,
       } as const;
       const loginTypedMessage = {
-        chain_id: BigInt(ADMIN_CHAIN_ID),
+        chain_id: BigInt(chainId),
         timestamp: BigInt(timestamp),
       } as const;
 
@@ -162,7 +169,7 @@ export function AdminAuthProvider({
       });
 
       const response = await requestAdminLogin({
-        chainId: ADMIN_CHAIN_ID,
+        chainId,
         timestamp,
         walletAddress: normalizedAddress,
         signature,
@@ -200,7 +207,7 @@ export function AdminAuthProvider({
     } finally {
       setIsLoggingIn(false);
     }
-  }, [address, resolvedApiBaseUrl, isConnected, signTypedDataAsync]);
+  }, [address, resolvedApiBaseUrl, isConnected, signTypedDataAsync, chainId]);
 
   const logout = useCallback(() => {
     wasConnectedRef.current = false;
