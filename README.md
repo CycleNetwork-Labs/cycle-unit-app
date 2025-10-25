@@ -60,7 +60,6 @@ const apiBaseUrl =
   walletConnectProjectId={process.env.WALLETCONNECT_ID}
   vaultChainId={11155111}
   vaultContract="0xB31D0B318e88cE2E1664c9522Ed9b09705200D7F"
-  rainbowKitAppName="Cycle Admin"
   onDeposit={(action) => console.log("Deposit completed", action)}
 />;
 ```

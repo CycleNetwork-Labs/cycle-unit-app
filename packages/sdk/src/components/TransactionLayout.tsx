@@ -7,7 +7,7 @@ import {
   type ReactElement,
 } from "react";
 import "@rainbow-me/rainbowkit/styles.css";
-import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import { RainbowKitProvider, useConnectModal } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Config } from "wagmi";
 import { WagmiProvider } from "wagmi";
@@ -31,69 +31,13 @@ import { WithdrawSection } from "./WithdrawSection";
 export function TransactionLayout(
   props: TransactionLayoutProps
 ): ReactElement | null {
-  const {
-    withProviders = true,
-    defaultTab = "deposit",
-    availableTabs,
-    appId,
-    apiBaseUrl,
-    tokenSymbol = "ETH",
-    tokens,
-    onDeposit,
-    onWithdraw,
-    isDepositProcessing,
-    isWithdrawProcessing,
-    onTabChange,
-    className,
-    wagmiConfig,
-    walletConnectProjectId,
-    rainbowKitAppName,
-    contractConfig,
-    vaultChainId: vaultChainIdProp,
-    vaultContract,
-  } = props;
-
-  const resolvedVaultChainId =
-    vaultChainIdProp ?? DEFAULT_PRIMARY_CHAIN_ID;
-
-  const resolvedVaultContract = useMemo(() => {
-    if (vaultContract) {
-      return vaultContract;
-    }
-    if (!contractConfig) {
-      return undefined;
-    }
-    return contractConfig[resolvedVaultChainId]?.vault;
-  }, [contractConfig, resolvedVaultChainId, vaultContract]);
-
-  const innerProps: TransactionLayoutInnerProps = {
-    defaultTab,
-    availableTabs,
-    appId,
-    vaultChainId: resolvedVaultChainId,
-    vaultContract: resolvedVaultContract,
-    contractConfig,
-    tokenSymbol,
-    tokens,
-    onDeposit,
-    onWithdraw,
-    isDepositProcessing,
-    isWithdrawProcessing,
-    onTabChange,
-    className,
-    apiBaseUrl,
-  };
-
-  if (!withProviders) {
-    return <TransactionLayoutInner {...innerProps} />;
-  }
+  const { openConnectModal } = useConnectModal();
+  const hasRainbowKitProvider = typeof openConnectModal === "function";
 
   return (
-    <TransactionLayoutWithProviders
-      {...innerProps}
-      wagmiConfig={wagmiConfig}
-      walletConnectProjectId={walletConnectProjectId}
-      rainbowKitAppName={rainbowKitAppName}
+    <TransactionLayoutProviderSwitch
+      {...props}
+      shouldProvideProviders={!hasRainbowKitProvider}
     />
   );
 }
@@ -123,17 +67,48 @@ interface TransactionLayoutInnerProps
 type TransactionLayoutWithProvidersProps = TransactionLayoutInnerProps &
   Pick<
     TransactionLayoutProps,
-    "wagmiConfig" | "walletConnectProjectId" | "rainbowKitAppName"
+    "wagmiConfig" | "walletConnectProjectId"
   >;
 
-function TransactionLayoutWithProviders({
+interface TransactionLayoutProviderSwitchProps
+  extends TransactionLayoutWithProvidersProps {
+  shouldProvideProviders: boolean;
+}
+
+function TransactionLayoutProviderSwitch({
+  shouldProvideProviders,
   wagmiConfig,
   walletConnectProjectId,
-  rainbowKitAppName,
   apiBaseUrl,
-  ...layoutProps
-}: TransactionLayoutWithProvidersProps) {
+  defaultTab = "deposit",
+  availableTabs,
+  appId,
+  vaultChainId,
+  vaultContract,
+  contractConfig,
+  tokenSymbol = "ETH",
+  tokens,
+  onDeposit,
+  onWithdraw,
+  isDepositProcessing,
+  isWithdrawProcessing,
+  onTabChange,
+  className,
+}: TransactionLayoutProviderSwitchProps) {
   const [queryClient] = useState(() => new QueryClient());
+
+  const resolvedVaultChainId =
+    vaultChainId ?? DEFAULT_PRIMARY_CHAIN_ID;
+
+  const resolvedVaultContract = useMemo(() => {
+    if (vaultContract) {
+      return vaultContract;
+    }
+    if (!contractConfig) {
+      return undefined;
+    }
+    return contractConfig[resolvedVaultChainId]?.vault;
+  }, [contractConfig, resolvedVaultChainId, vaultContract]);
 
   const resolvedProjectId = useMemo(
     () => walletConnectProjectId ?? inferWalletConnectProjectId(),
@@ -147,6 +122,9 @@ function TransactionLayoutWithProviders({
   const previousBaseUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!shouldProvideProviders) {
+      return;
+    }
     if (wagmiConfig) {
       return;
     }
@@ -155,9 +133,12 @@ function TransactionLayoutWithProviders({
     }
     previousBaseUrlRef.current = apiBaseUrl;
     setHasResolvedChains(false);
-  }, [apiBaseUrl, wagmiConfig]);
+  }, [apiBaseUrl, shouldProvideProviders, wagmiConfig]);
 
   useEffect(() => {
+    if (!shouldProvideProviders) {
+      return;
+    }
     if (wagmiConfig || hasResolvedChains) {
       return;
     }
@@ -188,29 +169,61 @@ function TransactionLayoutWithProviders({
       isMounted = false;
       controller.abort();
     };
-  }, [apiBaseUrl, hasResolvedChains, wagmiConfig]);
+  }, [apiBaseUrl, hasResolvedChains, shouldProvideProviders, wagmiConfig]);
 
-  const derivedConfig = useMemo<Config>(
-    () =>
-      createDefaultWagmiConfig({
-        walletConnectProjectId: resolvedProjectId,
-        appName: rainbowKitAppName,
-        chains: resolvedChains,
-      }),
-    [rainbowKitAppName, resolvedProjectId, resolvedChains]
+  const resolvedConfig = useMemo<Config | null>(() => {
+    if (wagmiConfig) {
+      return wagmiConfig;
+    }
+    if (!shouldProvideProviders) {
+      return null;
+    }
+    return createDefaultWagmiConfig({
+      walletConnectProjectId: resolvedProjectId,
+      chains: resolvedChains,
+    });
+  }, [
+    resolvedChains,
+    resolvedProjectId,
+    shouldProvideProviders,
+    wagmiConfig,
+  ]);
+
+  const inner = (
+    <TransactionLayoutInner
+      defaultTab={defaultTab}
+      availableTabs={availableTabs}
+      appId={appId}
+      vaultChainId={resolvedVaultChainId}
+      vaultContract={resolvedVaultContract}
+      contractConfig={contractConfig}
+      tokenSymbol={tokenSymbol}
+      tokens={tokens}
+      onDeposit={onDeposit}
+      onWithdraw={onWithdraw}
+      isDepositProcessing={isDepositProcessing}
+      isWithdrawProcessing={isWithdrawProcessing}
+      onTabChange={onTabChange}
+      className={className}
+      apiBaseUrl={apiBaseUrl}
+    />
   );
 
-  const config = wagmiConfig ?? derivedConfig;
+  if (!shouldProvideProviders) {
+    return (
+      <QueryClientProvider client={queryClient}>{inner}</QueryClientProvider>
+    );
+  }
+
+  const activeConfig = resolvedConfig;
+  if (!activeConfig) {
+    throw new Error("Wagmi config is required when providing providers.");
+  }
 
   return (
-    <WagmiProvider config={config}>
+    <WagmiProvider config={activeConfig}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider>
-          <TransactionLayoutInner
-            {...layoutProps}
-            apiBaseUrl={apiBaseUrl}
-          />
-        </RainbowKitProvider>
+        <RainbowKitProvider>{inner}</RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );
