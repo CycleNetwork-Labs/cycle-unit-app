@@ -31,13 +31,21 @@ import { WithdrawSection } from "./WithdrawSection";
 export function TransactionLayout(
   props: TransactionLayoutProps
 ): ReactElement | null {
+  const {
+    shouldProvideProviders: providerOverride,
+    ...restProps
+  } = props;
   const { openConnectModal } = useConnectModal();
   const hasRainbowKitProvider = typeof openConnectModal === "function";
+  const shouldProvideProviders =
+    typeof providerOverride === "boolean"
+      ? providerOverride
+      : !hasRainbowKitProvider;
 
   return (
     <TransactionLayoutProviderSwitch
-      {...props}
-      shouldProvideProviders={!hasRainbowKitProvider}
+      {...restProps}
+      shouldProvideProviders={shouldProvideProviders}
     />
   );
 }

@@ -11,6 +11,11 @@ export interface TransactionLayoutProps {
   availableTabs?: TransactionTab[];
   tokenSymbol?: string;
   /**
+   * Override whether the SDK should attach Wagmi/RainbowKit providers.
+   * Leave undefined to auto-detect existing RainbowKit context.
+   */
+  shouldProvideProviders?: boolean;
+  /**
    * Base URL for Cycle API requests. Required for all API communication.
    */
   apiBaseUrl: string;

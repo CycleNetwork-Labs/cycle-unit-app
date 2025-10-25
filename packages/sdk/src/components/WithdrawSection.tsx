@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
-import { useAccount, useSignTypedData } from "wagmi";
+import { useAccount, useSignTypedData, useSwitchChain } from "wagmi";
 import { formatUnits, parseUnits, type Address } from "viem";
 
 import { useAppAssets } from "../hooks/useAppAssets";
@@ -47,8 +47,9 @@ export function WithdrawSection({
   vaultChainId,
   apiBaseUrl,
 }: WithdrawSectionProps) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { signTypedDataAsync } = useSignTypedData();
+  const { switchChainAsync } = useSwitchChain();
   const { openConnectModal } = useConnectModal();
 
   const providedTokens = tokens && tokens.length > 0 ? tokens : undefined;
@@ -406,6 +407,19 @@ export function WithdrawSection({
       setRequestError(null);
 
       try {
+        // Check if user is on the correct chain, switch if needed
+        if (chainId !== resolvedVaultChainId) {
+          try {
+            await switchChainAsync({ chainId: resolvedVaultChainId });
+          } catch (switchError) {
+            setRequestError(
+              "Please switch to the required network to continue."
+            );
+            setIsSubmitting(false);
+            return;
+          }
+        }
+
         const signature = await signTypedDataAsync({
           domain: typedDomain,
           types: typedTypes,
@@ -458,6 +472,8 @@ export function WithdrawSection({
       activeTokenBalance,
       amount,
       amountIsValid,
+      apiBaseUrl,
+      chainId,
       destinationChainId,
       isConnected,
       isSubmitProcessing,
@@ -466,6 +482,7 @@ export function WithdrawSection({
       openConnectModal,
       resolvedVaultChainId,
       signTypedDataAsync,
+      switchChainAsync,
       tokenSymbol,
     ]
   );

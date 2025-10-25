@@ -174,7 +174,7 @@ export function CreateApp() {
               value={formValues.organisation}
               onChange={handleChange("organisation")}
               className="h-12 rounded border border-transparent bg-[#efefef] px-4 text-base font-normal text-[#121212] outline-none transition focus:border-[#33fc00] focus:shadow-[0_0_0_2px_rgba(51,252,0,0.2)]"
-              placeholder="Acme Labs"
+              placeholder="Orgination name"
             />
           </div>
 
@@ -183,16 +183,18 @@ export function CreateApp() {
               className="text-base font-semibold text-[#121212]"
               htmlFor="appName"
             >
-              Enter your App name. This will be displayed to users
+              Enter your App name.
+              <span className="ml-1 text-red-500">*</span>
             </label>
             <input
               id="appName"
               name="appName"
               type="text"
+              required
               value={formValues.appName}
               onChange={handleChange("appName")}
               className="h-12 rounded border border-transparent bg-[#efefef] px-4 text-base font-normal text-[#121212] outline-none transition focus:border-[#33fc00] focus:shadow-[0_0_0_2px_rgba(51,252,0,0.2)]"
-              placeholder="Cycle Manager"
+              placeholder="App name"
             />
           </div>
 
