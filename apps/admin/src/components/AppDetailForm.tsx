@@ -350,17 +350,26 @@ function TokenToggleRow({
   isSelected: boolean;
   onToggle: () => void;
 }) {
+  const tokenLabelId = `token-${token.id}-label`;
+
   return (
-    <label
-      htmlFor={`token-${token.id}`}
+    <div
       className={clsx(
-        "flex w-[500px] items-center justify-between gap-4 rounded-lg border px-5 py-4 transition",
+        "flex w-[600px] items-center justify-between gap-6 rounded-lg border px-5 py-4 transition",
         isSelected
           ? "border-[#33fc00]/70 bg-[#33fc00]/10"
           : "border-[#efefef] bg-white hover:border-[#dcdcdc]"
       )}
     >
-      <div className="flex items-center gap-4">
+      <div className="flex flex-1 items-center gap-4">
+        <input
+          id={`token-${token.id}`}
+          type="checkbox"
+          checked={isSelected}
+          onChange={onToggle}
+          aria-labelledby={tokenLabelId}
+          className="h-5 w-5 rounded border-[#dcdcdc] text-[#33fc00] focus:ring-[#33fc00]"
+        />
         {token.icon ? (
           <img
             src={token.icon}
@@ -372,30 +381,32 @@ function TokenToggleRow({
             {token.symbol.slice(0, 2)}
           </div>
         )}
-        <div className="flex flex-col gap-1">
+        <div id={tokenLabelId} className="flex flex-col gap-1">
           <span className="text-base font-semibold uppercase text-[#121212]">
             {token.symbol}
           </span>
-          <div className="flex flex-wrap gap-2">
-            {token.chains.map((chain) => (
-              <span
-                key={`${token.id}-chain-${chain.id}`}
-                className="rounded-full border border-[#dcdcdc] px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-[#121212]"
-              >
-                {chain.symbol || chain.id}
-              </span>
-            ))}
-          </div>
         </div>
       </div>
-      <input
-        id={`token-${token.id}`}
-        type="checkbox"
-        checked={isSelected}
-        onChange={onToggle}
-        className="h-5 w-5 rounded border-[#dcdcdc] text-[#33fc00] focus:ring-[#33fc00]"
-      />
-    </label>
+      <div className="grid flex-none grid-cols-2 gap-x-[24px] gap-y-[24px]">
+        {token.chains.map((chain) => (
+          <div
+            key={`${token.id}-chain-${chain.id}`}
+            className="flex items-center gap-2"
+          >
+            <input
+              type="checkbox"
+              checked
+              readOnly
+              disabled
+              className="h-4 w-4 rounded border-[#dcdcdc] text-[#33fc00]"
+            />
+            <span className="text-xs font-medium uppercase tracking-wide text-[#121212]">
+              {chain.symbol || chain.id}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
