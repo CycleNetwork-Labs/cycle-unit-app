@@ -155,6 +155,30 @@ export function useDepositExecutor(
       }
       const sourceChainId = chain.chainId;
       let workingClient = walletClientQuery.data as AppWalletClient | undefined;
+
+      // In some cases, wagmi may not have produced a wallet client yet even if
+      // the account is connected (fresh page load, immediate click after connect,
+      // connector still initializing, etc.). Try to recover by refetching and
+      // proactively switching to the intended chain before giving up.
+      if (!workingClient) {
+        try {
+          const refreshed = (await walletClientQuery.refetch?.())?.data;
+          workingClient = refreshed as AppWalletClient | undefined;
+        } catch {
+          // no-op; we will try a chain switch fallback next
+        }
+      }
+      if (!workingClient && switchChainAsync && sourceChainId) {
+        try {
+          await switchChainAsync({ chainId: sourceChainId });
+          const refreshed = (await walletClientQuery.refetch?.())?.data;
+          workingClient = (refreshed ?? walletClientQuery.data) as
+            | AppWalletClient
+            | undefined;
+        } catch {
+          // ignore and fall through to final error below
+        }
+      }
       if (!workingClient) {
         throw new Error("Wallet client unavailable. Connect your wallet.");
       }

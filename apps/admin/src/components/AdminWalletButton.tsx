@@ -51,7 +51,11 @@ export function AdminWalletButton({ className }: AdminWalletButtonProps) {
             type="button"
             className={clsx(BASE_BUTTON_CLASS, className)}
             onClick={handleClick}
-            disabled={!isModalAvailable || !chain}
+            // Allow opening the wallet modal even if the current chain
+            // is unsupported or temporarily unavailable. This mirrors
+            // RainbowKit's default behavior and keeps UX consistent with
+            // the Deposit widget.
+            disabled={!isModalAvailable}
             title="Manage your connected wallet."
           >
             {label}
