@@ -38,75 +38,11 @@ export function AppSdkSection({ appId, tokensSignature }: AppSdkSectionProps) {
               local apps.
             </p>
           </div>
-
-          <div>
-            <h4 className="text-sm font-semibold uppercase tracking-wide text-[#121212]/60">
-              3. Render the components
-            </h4>
-            <p className="mt-2">
-              Import <code>Deposit</code> and <code>Withdraw</code> just like a
-              published package. Provide the required configuration props from
-              your Cycle admin setup:
-            </p>
-            <ul className="mt-3 list-disc space-y-2 pl-6 text-sm">
-              <li>
-                <code>appId</code> – copied from the App Info section above.
-              </li>
-              <li>
-                <code>apiBaseUrl</code> – usually{" "}
-                <code>import.meta.env.VITE_ADMIN_API_BASE_URL</code>.
-              </li>
-              <li>
-                <code>walletConnectProjectId</code> – your WalletConnect project
-                identifier.
-              </li>
-              <li>
-                <code>vaultChainId</code> and <code>vaultContract</code> – the
-                target chain and contract that hold deposits.
-              </li>
-            </ul>
-            <p className="mt-3 text-sm text-[#121212]/60">
-              Replace every placeholder in the example below with values from
-              your own environment before shipping.
-            </p>
-            <div className="mt-4 space-y-3 rounded-md border border-[#121212]/10 bg-[#f7f8f9] p-4 text-sm text-[#121212]/80">
-              <pre className="overflow-x-auto text-xs leading-relaxed">
-                <code>{`import { Deposit, Withdraw } from "cycle-unit";
-
-const apiBaseUrl = import.meta.env.VITE_ADMIN_API_BASE_URL ?? "<your-fallback-api>";
-const walletConnectProjectId = "<your-walletconnect-project-id>";
-const appId = "<your-app-id>";
-const vaultChainId = 11155111; // replace with the chain that holds your vault
-const vaultContract = "<your-vault-contract-address>";
-
-// Optional: override contracts or tokens, wire callbacks, etc.
-
-export function Example() {
-  return (
-    <>
-      <Deposit
-        apiBaseUrl={apiBaseUrl}
-        appId={appId}
-        walletConnectProjectId={walletConnectProjectId}
-        vaultChainId={vaultChainId}
-        vaultContract={vaultContract}
-        onDeposit={(action) => console.log("Deposit completed", action)}
-      />
-
-      <Withdraw
-        apiBaseUrl={apiBaseUrl}
-        appId={appId}
-        walletConnectProjectId={walletConnectProjectId}
-        vaultChainId={vaultChainId}
-        vaultContract={vaultContract}
-        onWithdraw={(action) => console.log("Withdraw completed", action)}
-      />
-    </>
-  );
-}`}</code>
-              </pre>
-            </div>
-          </div>
+          <p className="text-sm text-[#121212]/60">
+            Integration details for importing the SDK components live in the
+            project README. Follow that guide when wiring <code>Deposit</code>{" "}
+            and <code>Withdraw</code> into your own surface.
+          </p>
         </div>
       </section>
     </div>

@@ -4,6 +4,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import { Deposit, Withdraw } from "cycle-unit";
 
+const TEST_API_BASE_URL = "https://example.com";
+
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -96,9 +98,7 @@ vi.mock("@tanstack/react-query", () => {
 describe("Deposit component", () => {
   test("renders deposit tab active by default and prompts for connection", async () => {
     await act(async () => {
-      render(
-        <Deposit tokenSymbol="USDC" apiBaseUrl="https://api.goose.farm" />
-      );
+      render(<Deposit tokenSymbol="USDC" apiBaseUrl={TEST_API_BASE_URL} />);
       await Promise.resolve();
     });
 
@@ -114,7 +114,7 @@ describe("Deposit component", () => {
 
   test("allows switching to withdraw tab", async () => {
     await act(async () => {
-      render(<Deposit apiBaseUrl="https://api.goose.farm" />);
+      render(<Deposit apiBaseUrl={TEST_API_BASE_URL} />);
       await Promise.resolve();
     });
 
@@ -131,7 +131,7 @@ describe("Deposit component", () => {
 describe("Withdraw component", () => {
   test("renders withdraw tab active by default", async () => {
     await act(async () => {
-      render(<Withdraw apiBaseUrl="https://api.goose.farm" />);
+      render(<Withdraw apiBaseUrl={TEST_API_BASE_URL} />);
       await Promise.resolve();
     });
 

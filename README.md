@@ -36,11 +36,11 @@ Cycle Unit bundles the onchain deposit and withdraw React SDK together with the 
 Create a `.env` file in the repository root (already gitignored):
 
 ```dotenv
-VITE_ADMIN_API_BASE_URL=https://api.goose.farm
+VITE_ADMIN_API_BASE_URL=https://your-api-host.example
 ```
 
-- `VITE_ADMIN_API_BASE_URL` drives the admin console and is reused by local SDK previews.
-- Change the value to point the entire workspace to staging or local API hosts.
+- `VITE_ADMIN_API_BASE_URL` drives the admin console and is reused by local SDK previews. The admin app fails fast if this variable is unset or empty.
+- Point the value at your staging or local API host before starting any dev server.
 
 > The Vite config in `apps/admin` is set up with `envDir: ".."`, so the admin UI automatically reads variables from the repo root.
 
@@ -100,29 +100,48 @@ Consumer apps live alongside the admin console so they can import the unpublishe
    pnpm will reuse the workspace dependency, so updates to `cycle-unit` immediately reflect in your app.
 
 4. **Import the SDK**
-   ```tsx
-   import { Deposit, Withdraw } from "cycle-unit";
+```tsx
+import { Deposit, Withdraw } from "cycle-unit";
 
-   const apiBaseUrl =
-     import.meta.env.VITE_ADMIN_API_BASE_URL ?? "https://api.goose.farm";
+const apiBaseUrl = import.meta.env.VITE_ADMIN_API_BASE_URL;
 
-   <Deposit
-     appId="your-app-id"
-     apiBaseUrl={apiBaseUrl}
-     walletConnectProjectId={process.env.WALLETCONNECT_ID}
-     vaultChainId={11155111}
-     vaultContract="0xB31D0B318e88cE2E1664c9522Ed9b09705200D7F"
-     onDeposit={(action) => console.log("Deposit completed", action)}
-   />;
+if (!apiBaseUrl) {
+  throw new Error("Missing VITE_ADMIN_API_BASE_URL");
+}
 
-   <Withdraw
-     appId="your-app-id"
-     apiBaseUrl={apiBaseUrl}
-     walletConnectProjectId={process.env.WALLETCONNECT_ID}
-     vaultChainId={11155111}
-     onWithdraw={(action) => console.log("Withdraw completed", action)}
-   />;
-   ```
+const appId = "your-app-id";
+const walletConnectProjectId = "your-walletconnect-project-id";
+const vaultChainId = -1; // replace with the numeric chain id that holds your vault
+const vaultContract = "your-vault-contract-address";
+const shouldProvideProviders = true; // set to false when your app already wraps children in Wagmi/RainbowKit providers
+
+<Deposit
+  appId={appId}
+  apiBaseUrl={apiBaseUrl}
+  walletConnectProjectId={walletConnectProjectId}
+  vaultChainId={vaultChainId}
+  vaultContract={vaultContract}
+  shouldProvideProviders={shouldProvideProviders}
+  onDeposit={(action) => console.log("Deposit completed", action)}
+/>;
+
+<Withdraw
+  appId={appId}
+  apiBaseUrl={apiBaseUrl}
+  walletConnectProjectId={walletConnectProjectId}
+  vaultChainId={vaultChainId}
+  vaultContract={vaultContract}
+  shouldProvideProviders={shouldProvideProviders}
+  onWithdraw={(action) => console.log("Withdraw completed", action)}
+/>;
+```
+
+- `appId` – Identifier copied from the admin surface for the app you are embedding.
+- `apiBaseUrl` – Base URL for the Cycle backend; must be defined as `VITE_ADMIN_API_BASE_URL`.
+- `walletConnectProjectId` – WalletConnect project identifier used to launch the connect modal.
+- `vaultChainId` – Numeric chain ID that backs the vault handling deposits and withdrawals.
+- `vaultContract` – Contract address for the vault on the specified chain.
+- `shouldProvideProviders` – Controls whether the SDK mounts its own Wagmi/RainbowKit providers. Leaving it undefined lets the SDK auto-detect existing context; keep it `true` when integrating standalone, and set `false` if your application already supplies these wrappers.
 
 ---
 
