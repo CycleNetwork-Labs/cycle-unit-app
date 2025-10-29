@@ -1,6 +1,12 @@
 # Cycle Unit Monorepo
 
-Cycle Unit bundles the onchain deposit and withdraw React SDK together with the admin console that manages app configuration. The SDK is **not** published to npm—instead, clone this repository and consume the `cycle-unit` package through the shared pnpm workspace.
+Cycle Unit bundles the onchain deposit and withdraw React SDK together with the admin console that manages app configuration. Clone this repository and consume the `cycle-unit` package through the shared pnpm workspace.
+
+---
+
+## Integration Guide
+
+- User integration documentation: https://docs.cyclenetwork.io/developers/cycle-unit-integration-guide
 
 ---
 
@@ -37,10 +43,13 @@ Create a `.env` file in the repository root (already gitignored):
 
 ```dotenv
 VITE_ADMIN_API_BASE_URL=https://your-api-host.example
+VITE_WALLETCONNECT_PROJECT_ID=your-walletconnect-project-id
 ```
 
-- `VITE_ADMIN_API_BASE_URL` drives the admin console and is reused by local SDK previews. The admin app fails fast if this variable is unset or empty.
-- Point the value at your staging or local API host before starting any dev server.
+- `VITE_ADMIN_API_BASE_URL` – Drives the admin console and is reused by local SDK previews. Point this at your staging or local API host.
+- `VITE_WALLETCONNECT_PROJECT_ID` – WalletConnect Project ID used by the admin surface and SDK to initialize the connect modal. Required when the SDK provides its own Wagmi/RainbowKit providers.
+
+The admin app and preview read these variables via Vite. If you already expose a WalletConnect Project ID under other common names, the SDK will also attempt to infer it from `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` or `WALLETCONNECT_PROJECT_ID`.
 
 > The Vite config in `apps/admin` is set up with `envDir: ".."`, so the admin UI automatically reads variables from the repo root.
 
@@ -62,12 +71,15 @@ Changes to the SDK instantly flow into any local app that depends on `cycle-unit
 Consumer apps live alongside the admin console so they can import the unpublished SDK. A typical workflow looks like this:
 
 1. **Scaffold an app**
+
    ```bash
    pnpm create vite apps/demo --template react-ts
    ```
+
    The folder name (`demo`) becomes the workspace package name—feel free to pick any slug.
 
 2. **Adopt the workspace config**
+
    - Update `apps/demo/package.json` with a private name and a workspace dependency on the SDK:
      ```jsonc
      {
@@ -94,12 +106,15 @@ Consumer apps live alongside the admin console so they can import the unpublishe
      ```
 
 3. **Run the new surface**
+
    ```bash
    pnpm --filter @cycle/demo dev
    ```
+
    pnpm will reuse the workspace dependency, so updates to `cycle-unit` immediately reflect in your app.
 
 4. **Import the SDK**
+
 ```tsx
 import { Deposit, Withdraw } from "cycle-unit";
 
@@ -142,22 +157,3 @@ const shouldProvideProviders = true; // set to false when your app already wraps
 - `vaultChainId` – Numeric chain ID that backs the vault handling deposits and withdrawals.
 - `vaultContract` – Contract address for the vault on the specified chain.
 - `shouldProvideProviders` – Controls whether the SDK mounts its own Wagmi/RainbowKit providers. Leaving it undefined lets the SDK auto-detect existing context; keep it `true` when integrating standalone, and set `false` if your application already supplies these wrappers.
-
----
-
-## Admin Console Notes
-
-- The admin app requires authentication before you can manage app metadata.
-- `App SDK` section in the console mirrors your configuration with a live `<Deposit>` preview powered by the local `cycle-unit` build.
-- When you change supported tokens in the admin, refresh the preview to exercise the updated SDK state.
-
----
-
-## Helpful Workspace Commands
-
-- `pnpm dev:all` – run the admin console and the SDK watcher together
-- `pnpm build` – build every package (aggregates individual `build` scripts)
-- `pnpm --filter cycle-unit build` – build only the SDK
-- `pnpm --filter @cycle/admin dev` – launch just the admin console
-
-Keep new tooling inside the workspace so downstream apps stay aligned with the shared configuration.
