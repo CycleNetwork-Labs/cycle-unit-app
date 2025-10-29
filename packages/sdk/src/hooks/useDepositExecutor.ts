@@ -377,10 +377,21 @@ export function useDepositExecutor(
             }
           }
 
+          // Build callData for the destination chain vault deposit.
+          // The amount must be encoded using the token decimals on the destination (vault) chain.
+          // We prefer decimals from the token entry that matches the vaultChainId (sourced from the assets API),
+          // and fall back to the general token decimals or 18 when unavailable.
+          const destinationDecimals =
+            baseChainToken?.decimals ?? token.decimals ?? 18;
+          const parsedDestinationAmount = parseUnits(
+            amount,
+            destinationDecimals
+          );
+
           const callData = encodeFunctionData({
             abi: vaultAbi,
             functionName: "deposit",
-            args: [address, baseTokenAddress, parsedAmount],
+            args: [address, baseTokenAddress, parsedDestinationAmount],
           });
 
           const { feeAmount, estimationLogs } = await estimateBridgeFee({
