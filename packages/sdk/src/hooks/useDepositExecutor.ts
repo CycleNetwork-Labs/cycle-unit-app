@@ -398,7 +398,11 @@ export function useDepositExecutor(
             client: activeClient,
             cycleAsset: bridgeContract,
             destinationNetworkId,
+            destinationVault,
+            tokenId,
+            amount: parsedAmount,
             callData,
+            account: normalizeAddressValue(defaultAccount ?? address ?? null),
           });
 
           const bridgeRequest: WriteContractRequest = {
@@ -583,25 +587,51 @@ async function estimateBridgeFee(params: {
   client: AppWalletClient;
   cycleAsset?: Address;
   destinationNetworkId: number;
+  destinationVault: Address;
+  tokenId: number;
+  amount: bigint;
   callData: Hex;
+  account?: Address;
 }): Promise<{ feeAmount: bigint; estimationLogs: Record<string, unknown> }> {
-  const { client, cycleAsset, destinationNetworkId, callData } = params;
+  const {
+    client,
+    cycleAsset,
+    destinationNetworkId,
+    destinationVault,
+    tokenId,
+    amount,
+    callData,
+    account,
+  } = params;
   if (!cycleAsset) {
     return { feeAmount: 0n, estimationLogs: { skipped: true } };
   }
 
   try {
     const extendedClient = client.extend(publicActions);
-    const [totalFee] = await extendedClient.readContract({
-      address: cycleAsset,
-      abi: estimateBridgeAbi,
-      functionName: "estimateBridgeToken",
-      args: [destinationNetworkId, ZERO_ADDRESS, 0, 0n, callData, 0n],
-    });
+    const [totalFee] = await withTimeout(
+      extendedClient.readContract({
+        address: cycleAsset,
+        abi: estimateBridgeAbi,
+        functionName: "estimateBridgeToken",
+        args: [
+          destinationNetworkId,
+          destinationVault,
+          tokenId,
+          amount,
+          callData,
+          0n,
+        ],
+        account,
+      }),
+      ESTIMATE_BRIDGE_FEE_TIMEOUT_MS
+    );
     return {
       feeAmount: totalFee,
       estimationLogs: {
         destinationNetworkId,
+        tokenId,
+        amount: amount.toString(),
         totalFee: totalFee.toString(),
       },
     };
@@ -611,10 +641,39 @@ async function estimateBridgeFee(params: {
       feeAmount: 0n,
       estimationLogs: {
         destinationNetworkId,
+        tokenId,
+        amount: amount.toString(),
         warning: "estimation failed",
       },
     };
   }
+}
+
+const ESTIMATE_BRIDGE_FEE_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number
+): Promise<T> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return promise;
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Bridge fee estimation timed out."));
+    }, timeoutMs);
+
+    promise
+      .then((value) => {
+        clearTimeout(timer);
+        resolve(value);
+      })
+      .catch((error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+  });
 }
 
 type AddressLike =
