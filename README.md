@@ -39,7 +39,13 @@ Cycle Unit bundles the onchain deposit and withdraw React SDK together with the 
 
 ## Environment
 
-Create a `.env` file in the repository root (already gitignored):
+Create a `.env` file in the repository root (already gitignored). You can start from the bundled template:
+
+```bash
+cp .env.example .env
+```
+
+Then update the values as needed:
 
 ```dotenv
 VITE_ADMIN_API_BASE_URL=https://your-api-host.example
