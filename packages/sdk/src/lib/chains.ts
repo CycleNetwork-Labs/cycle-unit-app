@@ -1,7 +1,7 @@
 import type { Chain } from "viem";
 import * as wagmiChains from "wagmi/chains";
 
-import { cycleSailboat } from "../integrations/wagmi/chains/cycle";
+import { cycleFrigate, cycleSailboat } from "../integrations/wagmi/chains/cycle";
 
 import { FALLBACK_WAGMI_CHAINS } from "../integrations/wagmi/config";
 import { fetchCommonChainIds } from "./api";
@@ -11,7 +11,7 @@ type ResolveOptions = {
   baseUrl: string;
 };
 
-const KNOWN_CHAINS: Chain[] = [...collectKnownChains(), cycleSailboat];
+const KNOWN_CHAINS: Chain[] = [...collectKnownChains(), cycleSailboat, cycleFrigate];
 const KNOWN_CHAIN_MAP = new Map<number, Chain>(
   KNOWN_CHAINS.map((chain) => [chain.id, chain])
 );

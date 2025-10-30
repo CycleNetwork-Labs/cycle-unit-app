@@ -1,7 +1,11 @@
 import { Deposit } from "cycle-unit";
 
 import { useWalletConnectProjectId } from "../hooks/useWalletConnectProjectId";
-import { ADMIN_API_BASE_URL } from "../constants/env";
+import {
+  ADMIN_API_BASE_URL,
+  VAULT_CHAIN_ID,
+  VAULT_CONTRACT_ADDRESS,
+} from "../constants/env";
 
 interface AppSdkPreviewProps {
   appId?: string;
@@ -25,8 +29,8 @@ export function AppSdkPreview({ appId, refreshKey }: AppSdkPreviewProps) {
       <Deposit
         walletConnectProjectId={walletConnectProjectId}
         appId={normalizedAppId}
-        vaultChainId={11155111}
-        vaultContract="0xB31D0B318e88cE2E1664c9522Ed9b09705200D7F"
+        vaultChainId={VAULT_CHAIN_ID}
+        vaultContract={VAULT_CONTRACT_ADDRESS}
         apiBaseUrl={apiBaseUrl}
         shouldProvideProviders={false}
       />

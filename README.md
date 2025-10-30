@@ -44,10 +44,14 @@ Create a `.env` file in the repository root (already gitignored):
 ```dotenv
 VITE_ADMIN_API_BASE_URL=https://your-api-host.example
 VITE_WALLETCONNECT_PROJECT_ID=your-walletconnect-project-id
+VITE_VAULT_CHAIN_ID=your-vault-chain-id
+VITE_VAULT_CONTRACT=your-vault-contract-address
 ```
 
 - `VITE_ADMIN_API_BASE_URL` – Drives the admin console and is reused by local SDK previews. Point this at your staging or local API host.
 - `VITE_WALLETCONNECT_PROJECT_ID` – WalletConnect Project ID used by the admin surface and SDK to initialize the connect modal. Required when the SDK provides its own Wagmi/RainbowKit providers.
+- `VITE_VAULT_CHAIN_ID` – Numeric chain identifier for the vault contract backing deposits in the preview surface.
+- `VITE_VAULT_CONTRACT` – Address of the vault contract used by the preview widget.
 
 The admin app and preview read these variables via Vite. If you already expose a WalletConnect Project ID under other common names, the SDK will also attempt to infer it from `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` or `WALLETCONNECT_PROJECT_ID`.
 

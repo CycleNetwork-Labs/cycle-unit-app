@@ -19,3 +19,17 @@ export const cycleSailboat = defineChain({
     },
   },
 });
+
+export const cycleFrigate = defineChain({
+  id: 88688,
+  name: "Cycle Frigate",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: {
+    default: {
+      http: ["https://frigate-rpc-mainnet.cyclenetwork.io"],
+    },
+    public: {
+      http: ["https://frigate-rpc-mainnet.cyclenetwork.io"],
+    },
+  },
+});
